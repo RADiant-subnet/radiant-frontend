@@ -70,13 +70,10 @@ npm run test         # Vitest unit tests (parsers, routes, audit scoring math)
 npm run format:check # Prettier check
 ```
 
-## Deployment & Neon DB Integration
+## Documentation
 
-See [docs/vercel-neon-setup.md](docs/vercel-neon-setup.md) for the complete step-by-step walkthrough covering:
-
-- Vercel project provisioning, environment configuration, and caching strategy
-- How the RADiant validator API integrates with **Neon Postgres** (including all campaign, submission, round, evidence, and weight tables)
-- Least-privilege Neon SQL roles and why **not** to wire Vercel's default Neon Marketplace `neondb_owner` integration directly to the frontend
+- **[API Specification & Integration Guide](docs/api-integration.md)** — Complete catalog of all 20 routes in `RADiant-subnet/docs/api-reference.md` (`api/server.py`), how each integrates with `src/lib/api/*` and Next.js BFF proxies, caching/rate-limit tiers, live polling, error mapping, and pipeline states.
+- **[Vercel Deployment & Neon DB Setup](docs/vercel-neon-setup.md)** — Step-by-step walkthrough covering Vercel provisioning, environment configuration, Neon Postgres tables for the subnet API and campaigns, and least-privilege SQL roles (including why not to wire Vercel's default `neondb_owner` integration directly to the frontend).
 
 ## License
 
