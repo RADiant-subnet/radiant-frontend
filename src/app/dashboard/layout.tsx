@@ -21,18 +21,24 @@ export default async function DashboardLayout({
   ]);
 
   return (
-    <div className="dashboard-shell bg-blueprint flex min-h-screen min-w-0 flex-col bg-background">
+    <div className="dashboard-shell bg-radiant-canvas flex min-h-screen min-w-0 flex-col">
       <SiteHeader info={info} health={health} />
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-6 py-12 sm:px-12 sm:py-16">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
         {children}
       </main>
-      <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5 sm:px-12">
-          <p className="font-mono text-body uppercase tracking-caps text-muted">
-            © {new Date().getFullYear()} RADiant Subnet
-          </p>
-          <p className="hidden font-mono text-body uppercase tracking-caps text-muted sm:block">
-            Verifiable chest X-ray classification on Bittensor
+      <footer className="mt-10 border-t border-border bg-surface-subtle/60">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-caption text-muted sm:px-8 lg:px-10">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="inline-block size-1.5 rounded-full bg-gold"
+              aria-hidden
+            />
+            <span className="font-medium text-secondary">RADiant Subnet</span>
+            <span className="text-border-strong">·</span>
+            <span>© {new Date().getFullYear()}</span>
+          </div>
+          <p className="text-caption text-muted">
+            Verifiable clinical chest X-ray classification on Bittensor
           </p>
         </div>
       </footer>

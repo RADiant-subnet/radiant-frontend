@@ -26,7 +26,6 @@ import {
   EntryStatusChip,
   PipelineChip,
 } from "@/components/dashboard/status-chip";
-import { monoLinkClassName } from "@/components/ui/mono-link";
 import {
   elapsedBetween,
   formatBytes,
@@ -69,32 +68,32 @@ export function SubmissionTitle({
   campaign: Campaign | null;
 }) {
   return (
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="break-all font-mono text-display-section font-medium leading-display tracking-tight text-foreground">
-          {truncateDigest(sha256, 8, 6)}
-        </h1>
+    <header className="radiant-card rounded-2xl border border-border p-6">
+      <div className="flex flex-wrap items-center gap-2.5">
         <PipelineChip state={record.state} />
-      </div>
-      <div className="mt-2 flex flex-col items-start gap-y-1 font-mono text-body text-secondary">
-        <span>
-          Campaign:{" "}
-          <Link
-            href={campaignHref(record.campaign_id)}
-            className={monoLinkClassName(
-              { tone: "accent" },
-              "normal-case tracking-normal underline-offset-4 hover:underline"
-            )}
-          >
-            {campaign?.title ?? record.campaign_id}
-          </Link>
-        </span>
-        <span className="max-w-full">
-          Solution hash:{" "}
-          <CopyableMono value={sha256} display={truncateHash(sha256, 14, 8)} />
+        <span className="rounded-full border border-border bg-surface-subtle/80 px-2.5 py-0.5">
+          <CopyableMono
+            value={sha256}
+            display={truncateHash(sha256, 14, 8)}
+            className="text-caption"
+          />
         </span>
       </div>
-    </div>
+
+      <h1 className="mt-3 break-all font-mono text-display-section font-semibold leading-display tracking-tight text-foreground">
+        {truncateDigest(sha256, 8, 6)}
+      </h1>
+
+      <p className="mt-2 text-body-sm text-secondary">
+        Campaign:{" "}
+        <Link
+          href={campaignHref(record.campaign_id)}
+          className="font-medium text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent"
+        >
+          {campaign?.title ?? record.campaign_id}
+        </Link>
+      </p>
+    </header>
   );
 }
 
@@ -121,20 +120,20 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
   const latestRound = record.round_entries[0] ?? null;
   const scoreHint =
     latestRound?.quality_score != null
-      ? `quality Q = ${formatScore(latestRound.quality_score)}`
+      ? `Quality Q = ${formatScore(latestRound.quality_score)}`
       : record.state === "rejected"
-        ? "rejected at gate"
+        ? "Rejected at gate"
         : record.state === "duplicate"
-          ? "duplicate submission"
+          ? "Duplicate submission"
           : record.state === "infra_failed"
-            ? "infra failure (retryable)"
-            : "awaiting round";
+            ? "Infra failure (retryable)"
+            : "Awaiting round";
   const revealHint =
     record.revealed && record.revealed_at
       ? formatUtcShort(record.revealed_at) + " UTC"
       : failed
-        ? "not eligible (not scored)"
-        : "withheld until reveal delay";
+        ? "Not eligible (not scored)"
+        : "Withheld until reveal delay";
 
   return (
     <StatStrip
@@ -143,22 +142,23 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
     >
       <StatTile
         icon={Activity}
+        tone={failed ? "rust" : active ? "accent" : "emerald"}
         label="Pipeline State"
         value={
           <span className={failed ? "text-rust" : undefined}>{meta.label}</span>
         }
         hint={`${Math.min(reached + 1, SUBMISSION_HAPPY_PATH.length)} of ${SUBMISSION_HAPPY_PATH.length} stages`}
       >
-        <div className="mt-2 flex gap-px" aria-hidden>
+        <div className="mt-3 flex gap-1" aria-hidden>
           {SUBMISSION_HAPPY_PATH.map((st, idx) => (
             <span
               key={st}
-              className={`h-1 flex-1 ${
+              className={`h-1.5 flex-1 rounded-full ${
                 idx <= reached
                   ? failed
-                    ? "bg-rust/70"
+                    ? "bg-rust/80"
                     : "bg-accent"
-                  : "bg-border-strong"
+                  : "bg-surface-subtle"
               }`}
             />
           ))}
@@ -167,7 +167,8 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
 
       <StatTile
         icon={Clock}
-        label={active ? "Running for" : "Settled in"}
+        tone="neutral"
+        label={active ? "Running For" : "Settled In"}
         value={
           active ? (
             <LiveElapsed
@@ -179,11 +180,12 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
             <span>{formatDuration(settledMs)}</span>
           )
         }
-        hint={`ingested ${formatUtcShort(startedAt)} UTC`}
+        hint={`Ingested ${formatUtcShort(startedAt)} UTC`}
       />
 
       <StatTile
         icon={TrendingUp}
+        tone="gold"
         label="Latest Round Score"
         value={
           <span className="tabular-nums">
@@ -197,8 +199,13 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
 
       <StatTile
         icon={Eye}
+        tone={record.revealed ? "emerald" : "neutral"}
         label="Reveal"
-        value={record.revealed ? "Public" : "Private"}
+        value={
+          <span className={record.revealed ? "text-emerald" : undefined}>
+            {record.revealed ? "Public" : "Private"}
+          </span>
+        }
         hint={revealHint}
       />
     </StatStrip>
@@ -215,83 +222,84 @@ export function SubmissionRoundsPanel({
   return (
     <Panel
       icon={Award}
+      tone="gold"
       title="Round Evaluations"
       meta={`${record.round_entries.length} round${record.round_entries.length === 1 ? "" : "s"}`}
       bodyClassName=""
     >
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left font-mono text-body">
+        <table className="w-full border-collapse text-left text-body-sm">
           <thead>
-            <tr className="border-b border-border text-caption uppercase tracking-caps text-muted">
-              <th className="px-4 py-3 font-medium">Round</th>
-              <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">GPU</th>
-              <th className="px-4 py-3 font-medium">Quality</th>
-              <th className="px-4 py-3 font-medium">Speed</th>
-              <th className="px-4 py-3 font-medium">Cost</th>
-              <th className="px-4 py-3 font-medium">Final</th>
-              <th className="px-4 py-3 font-medium">Wall / USD</th>
-              <th className="px-4 py-3 text-right font-medium">Report</th>
+            <tr className="border-b border-border bg-surface-subtle/50 text-label font-semibold tracking-label text-muted uppercase">
+              <th className="px-5 py-3">Round</th>
+              <th className="px-5 py-3">Role</th>
+              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">GPU</th>
+              <th className="px-5 py-3">Quality</th>
+              <th className="px-5 py-3">Speed</th>
+              <th className="px-5 py-3">Cost</th>
+              <th className="px-5 py-3">Final</th>
+              <th className="px-5 py-3">Wall / USD</th>
+              <th className="px-5 py-3 text-right">Report</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-border font-mono">
             {record.round_entries.map((entry) => (
               <tr
                 key={entry.entry_id}
-                className="transition-colors hover:bg-accent-dim/25"
+                className="transition-colors hover:bg-surface-elevated/45"
               >
-                <td className="px-4 py-3 whitespace-nowrap">
+                <td className="px-5 py-3.5 whitespace-nowrap">
                   <Link
                     href={roundHref(record.campaign_id, entry.round_ordinal)}
-                    className="text-foreground underline decoration-border underline-offset-4 hover:text-accent"
+                    className="font-sans font-semibold text-foreground underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
                   >
                     Round {entry.round_ordinal}
                   </Link>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-secondary">
+                <td className="px-5 py-3.5 font-sans whitespace-nowrap text-secondary capitalize">
                   {entry.role}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">
+                <td className="px-5 py-3.5 whitespace-nowrap">
                   <EntryStatusChip status={entry.status} />
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-secondary">
+                <td className="px-5 py-3.5 whitespace-nowrap text-secondary">
                   {entry.gpu_observed ?? entry.gpu_requested}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                   {entry.quality_score !== null
                     ? formatScore(entry.quality_score)
                     : "—"}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                   {entry.speed_score !== null
                     ? formatScore(entry.speed_score)
                     : "—"}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                   {entry.cost_score !== null
                     ? formatScore(entry.cost_score)
                     : "—"}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap tabular-nums font-medium text-foreground">
+                <td className="px-5 py-3.5 font-semibold whitespace-nowrap tabular-nums text-foreground">
                   {entry.final_score !== null
                     ? formatScore(entry.final_score)
                     : "—"}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap tabular-nums text-muted">
+                <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-muted">
                   {entry.sandbox_wall_s !== null
                     ? formatSeconds(entry.sandbox_wall_s)
                     : "—"}{" "}
                   / {entry.cost_usd !== null ? formatUsd(entry.cost_usd) : "—"}
                 </td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
+                <td className="px-5 py-3.5 text-right whitespace-nowrap">
                   <Link
                     href={roundEntryReportHref(
                       record.campaign_id,
                       entry.round_ordinal,
                       entry.entry_id
                     )}
-                    className="inline-flex items-center gap-1 text-caption uppercase tracking-caps text-accent hover:underline"
+                    className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-dim px-2.5 py-1 font-sans text-caption font-medium text-accent transition-colors hover:border-accent hover:text-foreground"
                   >
                     Breakdown
                     <ArrowUpRight className="size-3.5" aria-hidden />
@@ -316,13 +324,14 @@ export function IntakeRejectionsPanel({
   return (
     <Panel
       icon={ShieldAlert}
+      tone="rust"
       title="Chain Intake Rejections"
       meta={`${rejections.length}`}
     >
       {rejections.map((rej, idx) => (
         <div
           key={`${rej.hotkey}-${rej.commit_block}-${idx}`}
-          className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 font-mono text-body"
+          className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 font-mono text-body-sm"
         >
           <div>
             <span className="text-rust">{rej.reason}</span>
@@ -355,7 +364,7 @@ export function SubmissionMetadata({
 }) {
   return (
     <aside className="grid gap-6 sm:grid-cols-2 xl:grid-cols-1 xl:content-start">
-      <Panel icon={User} title="Miner & On-Chain Proof">
+      <Panel icon={User} tone="accent" title="Miner & On-Chain Proof">
         <PanelRow label="Hotkey">
           <CopyableMono
             value={record.hotkey}
@@ -380,7 +389,7 @@ export function SubmissionMetadata({
         </PanelRow>
       </Panel>
 
-      <Panel icon={GitBranch} title="Solution & Reveal">
+      <Panel icon={GitBranch} tone="emerald" title="Solution & Reveal">
         <PanelRow label="Code Archive">
           <SolutionArtifact
             campaignId={record.campaign_id}

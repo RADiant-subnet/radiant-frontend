@@ -50,14 +50,12 @@ async function RoundSections({
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <LivePoll enabled />
-        <div className="flex items-start gap-4">
-          <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
-          <h1 className="font-mono text-display-section text-foreground">
-            Round {ordinal}
-          </h1>
-        </div>
+        <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
+        <h1 className="text-display-section font-bold text-foreground">
+          Evaluation Round {ordinal}
+        </h1>
         <SectionUnavailable
           message={
             isUnavailable(error)
@@ -76,10 +74,10 @@ async function RoundSections({
   const now = new Date().toISOString();
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <LivePoll enabled={isLiveRound(round.status)} />
 
-      <div className="flex items-start gap-4">
+      <div className="space-y-4">
         <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
         <RoundTitle round={round} campaign={campaign} />
       </div>
@@ -104,10 +102,15 @@ export default async function RoundPage({ params }: PageProps) {
     <LivePollHost intervalMs={ROUND_POLL_INTERVAL_MS}>
       <Suspense
         fallback={
-          <div className="space-y-8" aria-busy="true">
-            <div className="h-10 w-64 animate-pulse bg-border/40" />
-            <div className="h-28 animate-pulse border border-border bg-border/10" />
-            <div className="h-72 animate-pulse border border-border bg-border/10" />
+          <div className="space-y-6" aria-busy="true">
+            <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/60" />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+            </div>
+            <div className="h-72 animate-pulse rounded-2xl border border-border bg-surface/50" />
           </div>
         }
       >

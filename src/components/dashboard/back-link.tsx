@@ -7,9 +7,10 @@ export function BackLink({ href, label }: { href: string; label: string }) {
       href={href}
       aria-label={label}
       title={label}
-      className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center border border-border text-muted transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/80 px-3 py-1.5 text-caption font-medium text-secondary transition-all hover:border-border-strong hover:bg-surface-elevated hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
-      <ArrowLeft className="size-4" aria-hidden />
+      <ArrowLeft className="size-3.5" aria-hidden />
+      <span>{label}</span>
     </Link>
   );
 }

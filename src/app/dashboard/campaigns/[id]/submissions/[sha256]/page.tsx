@@ -59,14 +59,12 @@ async function SubmissionSections({
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <LivePoll enabled />
-        <div className="flex items-start gap-4">
-          <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
-          <h1 className="font-mono text-display-section text-foreground">
-            {truncateHash(sha256, 8, 6)}
-          </h1>
-        </div>
+        <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
+        <h1 className="font-mono text-display-section font-semibold text-foreground">
+          {truncateHash(sha256, 8, 6)}
+        </h1>
         <SectionUnavailable
           message={
             isUnavailable(error)
@@ -84,16 +82,11 @@ async function SubmissionSections({
   if (!record) {
     if (campaignRejections.length > 0) {
       return (
-        <div className="space-y-8">
-          <div className="flex items-start gap-4">
-            <BackLink
-              href={campaignHref(campaignId)}
-              label="Back to campaign"
-            />
-            <h1 className="font-mono text-display-section text-foreground">
-              {truncateHash(sha256, 8, 6)}
-            </h1>
-          </div>
+        <div className="space-y-6">
+          <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
+          <h1 className="font-mono text-display-section font-semibold text-foreground">
+            {truncateHash(sha256, 8, 6)}
+          </h1>
           <IntakeRejectionsPanel rejections={campaignRejections} />
         </div>
       );
@@ -134,10 +127,10 @@ async function SubmissionSections({
   const live = !isTerminalState(record.state);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <LivePoll enabled={live} />
 
-      <div className="flex items-start gap-4">
+      <div className="space-y-4">
         <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
         <SubmissionTitle sha256={sha256} record={record} campaign={campaign} />
       </div>
@@ -147,7 +140,7 @@ async function SubmissionSections({
       <SubmissionRoundsPanel record={record} />
       <IntakeRejectionsPanel rejections={campaignRejections} />
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="min-w-0">
           <PipelineTimeline
             events={record.events}
@@ -183,10 +176,15 @@ export default async function SubmissionPage({ params }: PageProps) {
     <LivePollHost>
       <Suspense
         fallback={
-          <div className="space-y-8" aria-busy="true">
-            <div className="h-10 w-80 animate-pulse bg-border/40" />
-            <div className="h-28 animate-pulse border border-border bg-border/10" />
-            <div className="h-72 animate-pulse border border-border bg-border/10" />
+          <div className="space-y-6" aria-busy="true">
+            <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/60" />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+            </div>
+            <div className="h-72 animate-pulse rounded-2xl border border-border bg-surface/50" />
           </div>
         }
       >

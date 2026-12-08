@@ -86,18 +86,21 @@ export function SolutionArtifact({
   if (!state.revealed) {
     if (state.ineligible) {
       return (
-        <p className="text-body text-muted">
+        <p className="font-sans text-body-sm text-muted">
           Not eligible for public reveal (submission did not complete a round).
         </p>
       );
     }
     return (
-      <div className="space-y-1.5 text-body">
+      <div className="space-y-1.5 font-sans text-body-sm">
         <p className="text-muted">
           {state.eligibleAt ? (
             <>
               Eligible for reveal{" "}
-              <time dateTime={state.eligibleAt} className="text-secondary">
+              <time
+                dateTime={state.eligibleAt}
+                className="font-mono text-secondary"
+              >
                 {formatUtc(state.eligibleAt)}
               </time>
             </>
@@ -116,11 +119,11 @@ export function SolutionArtifact({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-3.5 font-sans">
+      <div className="flex flex-wrap items-center gap-2.5">
         <a
           href={state.rawProxyHref}
-          className="inline-flex items-center gap-1.5 border border-accent/40 bg-accent-dim px-3 py-1.5 font-mono text-caption uppercase tracking-caps text-accent transition-colors hover:border-accent hover:text-foreground"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent-dim px-3.5 py-2 text-caption font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/20 hover:text-foreground"
         >
           <Download className="size-3.5 shrink-0" aria-hidden />
           Download Code ZIP
@@ -131,7 +134,7 @@ export function SolutionArtifact({
             href={state.downloadUrl}
             target="_blank"
             rel="noreferrer nofollow"
-            className="inline-flex items-center gap-1 text-caption text-secondary underline decoration-border underline-offset-4 hover:text-foreground"
+            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-subtle px-2.5 py-2 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
           >
             Direct S3
             <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -141,14 +144,14 @@ export function SolutionArtifact({
 
       {state.hfHref && state.pinRepo ? (
         <div>
-          <p className="text-caption uppercase tracking-caps text-muted">
+          <p className="text-label font-semibold tracking-label text-muted uppercase">
             Public HF Weights
           </p>
           <a
             href={state.hfHref}
             target="_blank"
             rel="noreferrer"
-            className="mt-1 inline-flex items-center gap-1.5 text-body text-secondary underline decoration-border underline-offset-4 hover:text-foreground"
+            className="mt-1 inline-flex items-center gap-1.5 font-mono text-caption text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
           >
             {truncateMiddle(state.pinRepo, 18, 12)}
             <ExternalLink className="size-3.5 shrink-0" aria-hidden />
@@ -157,14 +160,14 @@ export function SolutionArtifact({
       ) : null}
 
       <div>
-        <p className="flex items-center gap-1.5 text-caption uppercase tracking-caps text-muted">
+        <p className="flex items-center gap-1.5 text-label font-semibold tracking-label text-muted uppercase">
           <Terminal className="size-3" aria-hidden />
           Fork with SDK
         </p>
-        <div className="mt-1.5 border border-border bg-background px-2.5 py-2">
+        <div className="mt-1.5 rounded-xl border border-border bg-surface-subtle px-3 py-2">
           <CopyableMono
             value={state.forkCommand}
-            display={truncateMiddle(state.forkCommand, 24, 14)}
+            display={truncateMiddle(state.forkCommand, 22, 12)}
             className="text-caption text-secondary"
           />
         </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Flame } from "lucide-react";
 import { BackLink } from "@/components/dashboard/back-link";
 import { EmissionsView } from "@/components/dashboard/emissions-view";
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
@@ -65,14 +66,18 @@ async function EmissionsContent() {
 
 export default function EmissionsPage() {
   return (
-    <div className="space-y-8">
-      <div className="flex items-start gap-4">
+    <div className="space-y-7">
+      <div className="space-y-4">
         <BackLink href="/dashboard" label="All campaigns" />
-        <header>
-          <h1 className="display-serif text-display-section leading-display text-foreground">
+        <header className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold-dim px-3 py-1 text-label font-semibold tracking-caps text-gold uppercase">
+            <Flame className="size-3.5" aria-hidden />
+            Subnet Incentives
+          </div>
+          <h1 className="text-display-section font-bold leading-display tracking-display text-foreground">
             Emissions &amp; Burn
           </h1>
-          <p className="mt-3 max-w-[54ch] text-body-lg leading-relaxed text-secondary">
+          <p className="max-w-[60ch] text-body-lg leading-relaxed text-secondary">
             Latest owner weight vector across open campaigns, linear leader
             decay progress, and residual burn allocation.
           </p>
@@ -81,7 +86,7 @@ export default function EmissionsPage() {
 
       <Suspense
         fallback={
-          <div className="h-72 animate-pulse border border-border bg-border/10" />
+          <div className="h-72 animate-pulse rounded-2xl border border-border bg-surface/50" />
         }
       >
         <EmissionsContent />

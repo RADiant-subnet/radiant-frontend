@@ -1,13 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { CheckCircle2, ShieldCheck, Sliders, Target } from "lucide-react";
-import {
-  Panel,
-  PanelRow,
-  StatStrip,
-  StatTile,
-} from "@/components/dashboard/panel";
+import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
 import { auditRoundEntry } from "@/lib/api/audit-math";
 import { formatPercent, formatScore, truncateMiddle } from "@/lib/api/format";
 import type { RoundEvidence } from "@/lib/api/types";
@@ -54,13 +49,13 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4 border border-border bg-background px-4 py-3">
-        <label className="flex items-center gap-2 font-mono text-caption uppercase tracking-caps text-muted">
+      <div className="radiant-card flex flex-wrap items-center gap-4 rounded-2xl border border-border px-5 py-4">
+        <label className="flex items-center gap-2 text-caption font-medium text-muted">
           Entry
           <select
             value={entry?.entry_id ?? ""}
             onChange={(e) => setSelectedEntryId(Number(e.target.value))}
-            className="border border-border bg-background px-2.5 py-1.5 font-mono text-body text-foreground outline-none focus:border-accent"
+            className="rounded-xl border border-border bg-surface-subtle px-3 py-2 font-mono text-body-sm text-foreground outline-none focus:border-accent"
           >
             {evidence.entries.map((ent) => (
               <option key={ent.entry_id} value={ent.entry_id}>
@@ -74,12 +69,12 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
           </select>
         </label>
 
-        <label className="flex items-center gap-2 font-mono text-caption uppercase tracking-caps text-muted">
-          Label
+        <label className="flex items-center gap-2 text-caption font-medium text-muted">
+          Pathology
           <select
             value={selectedLabel}
             onChange={(e) => setSelectedLabel(e.target.value)}
-            className="border border-border bg-background px-2.5 py-1.5 font-mono text-body text-foreground outline-none focus:border-accent"
+            className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body-sm text-foreground capitalize outline-none focus:border-accent"
           >
             {evidence.labels.map((lbl) => (
               <option key={lbl} value={lbl}>
@@ -89,10 +84,12 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
           </select>
         </label>
 
-        <label className="ml-auto flex items-center gap-3 font-mono text-caption uppercase tracking-caps text-muted">
-          <Sliders className="size-3.5" aria-hidden />
-          Threshold:{" "}
-          <span className="text-foreground tabular-nums">
+        <label className="ml-auto flex flex-wrap items-center gap-3 text-caption font-medium text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <Sliders className="size-3.5 text-accent" aria-hidden />
+            Threshold:
+          </span>
+          <span className="rounded-md bg-accent-dim px-2 py-0.5 font-mono text-body-sm font-semibold text-accent tabular-nums">
             {threshold.toFixed(2)}
           </span>
           <input
@@ -108,7 +105,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
             <button
               type="button"
               onClick={() => setThreshold(defaultThreshold)}
-              className="border border-border px-2 py-0.5 text-caption text-secondary hover:text-foreground"
+              className="rounded-lg border border-border bg-surface px-2.5 py-1 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
             >
               Reset ({defaultThreshold})
             </button>
@@ -122,6 +119,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
       >
         <StatTile
           icon={ShieldCheck}
+          tone="accent"
           label="Client Recomputed Q"
           value={
             <span className="tabular-nums">
@@ -134,16 +132,17 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
           hint={
             verifiedAtRule?.reportedQuality !== null &&
             verifiedAtRule?.reportedQuality !== undefined
-              ? `validator reported ${formatScore(verifiedAtRule.reportedQuality)}`
-              : "entry not scored"
+              ? `Validator reported ${formatScore(verifiedAtRule.reportedQuality)}`
+              : "Entry not scored"
           }
         />
         <StatTile
           icon={CheckCircle2}
+          tone={verifiedMatch ? "emerald" : "neutral"}
           label="Audit Match"
           value={
             verifiedMatch ? (
-              <span className="text-accent">Verified</span>
+              <span className="text-emerald">Verified</span>
             ) : (
               <span className="text-secondary">
                 {verifiedAtRule?.qualityDelta !== null &&
@@ -157,6 +156,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
         />
         <StatTile
           icon={Target}
+          tone="gold"
           label={`${selectedLabel || "Label"} AUROC`}
           value={
             <span className="tabular-nums">
@@ -173,6 +173,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
         />
         <StatTile
           icon={Sliders}
+          tone="neutral"
           label={`F${evidence.scoring_rule.fbeta?.beta ?? 2}-Beta @ ${threshold.toFixed(2)}`}
           value={
             <span className="tabular-nums">
@@ -182,7 +183,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
           hint={
             labelResult?.adjustedFbeta !== null &&
             labelResult?.adjustedFbeta !== undefined
-              ? `chance-adjusted ${formatScore(labelResult.adjustedFbeta)}`
+              ? `Chance-adjusted ${formatScore(labelResult.adjustedFbeta)}`
               : undefined
           }
         />
@@ -192,13 +193,14 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
         <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
           <Panel
             icon={Target}
+            tone="accent"
             title={`ROC Curve · ${selectedLabel}`}
             meta={
               labelResult.auroc !== null
                 ? `AUC ${formatScore(labelResult.auroc)}`
                 : "single class"
             }
-            bodyClassName="p-4 sm:p-5"
+            bodyClassName="p-5"
           >
             <RocSvg
               points={labelResult.roc}
@@ -211,65 +213,66 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
 
           <Panel
             icon={Sliders}
+            tone="emerald"
             title={`Confusion Matrix @ ${threshold.toFixed(2)}`}
             meta={`${labelResult.positives + labelResult.negatives} studies`}
+            bodyClassName="p-5 space-y-4"
           >
-            <div className="grid grid-cols-2 gap-px bg-border">
-              <div className="bg-background px-4 py-4">
-                <p className="font-mono text-caption uppercase tracking-caps text-muted">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-emerald/30 bg-emerald-dim/55 px-4 py-4">
+                <p className="text-label font-semibold tracking-label text-emerald uppercase">
                   True Positives (TP)
                 </p>
-                <p className="mt-2 font-mono text-title text-accent tabular-nums">
+                <p className="mt-2 font-mono text-metric-lg font-semibold text-foreground tabular-nums">
                   {labelResult.confusion.tp}
                 </p>
               </div>
-              <div className="bg-background px-4 py-4">
-                <p className="font-mono text-caption uppercase tracking-caps text-muted">
+              <div className="rounded-xl border border-rust/30 bg-rust-dim/50 px-4 py-4">
+                <p className="text-label font-semibold tracking-label text-rust uppercase">
                   False Positives (FP)
                 </p>
-                <p className="mt-2 font-mono text-title text-rust tabular-nums">
+                <p className="mt-2 font-mono text-metric-lg font-semibold text-foreground tabular-nums">
                   {labelResult.confusion.fp}
                 </p>
               </div>
-              <div className="bg-background px-4 py-4">
-                <p className="font-mono text-caption uppercase tracking-caps text-muted">
+              <div className="rounded-xl border border-rust/30 bg-rust-dim/50 px-4 py-4">
+                <p className="text-label font-semibold tracking-label text-rust uppercase">
                   False Negatives (FN)
                 </p>
-                <p className="mt-2 font-mono text-title text-rust tabular-nums">
+                <p className="mt-2 font-mono text-metric-lg font-semibold text-foreground tabular-nums">
                   {labelResult.confusion.fn}
                 </p>
               </div>
-              <div className="bg-background px-4 py-4">
-                <p className="font-mono text-caption uppercase tracking-caps text-muted">
+              <div className="rounded-xl border border-accent/25 bg-accent-dim/50 px-4 py-4">
+                <p className="text-label font-semibold tracking-label text-accent uppercase">
                   True Negatives (TN)
                 </p>
-                <p className="mt-2 font-mono text-title text-foreground tabular-nums">
+                <p className="mt-2 font-mono text-metric-lg font-semibold text-foreground tabular-nums">
                   {labelResult.confusion.tn}
                 </p>
               </div>
             </div>
-            <PanelRow label="Operating Rates">
-              <div className="flex flex-wrap gap-x-6 gap-y-2 tabular-nums text-secondary">
-                <span>
-                  Sensitivity / Recall:{" "}
-                  <span className="text-foreground">
-                    {formatPercent(labelResult.confusion.recall)}
-                  </span>
-                </span>
-                <span>
-                  Specificity:{" "}
-                  <span className="text-foreground">
-                    {formatPercent(labelResult.confusion.specificity)}
-                  </span>
-                </span>
-                <span>
-                  Precision:{" "}
-                  <span className="text-foreground">
-                    {formatPercent(labelResult.confusion.precision)}
-                  </span>
-                </span>
+
+            <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-surface-subtle/65 p-4">
+              <div>
+                <p className="text-label font-medium text-muted">Sensitivity</p>
+                <p className="mt-1 font-mono text-body-lg font-semibold text-foreground tabular-nums">
+                  {formatPercent(labelResult.confusion.recall)}
+                </p>
               </div>
-            </PanelRow>
+              <div>
+                <p className="text-label font-medium text-muted">Specificity</p>
+                <p className="mt-1 font-mono text-body-lg font-semibold text-foreground tabular-nums">
+                  {formatPercent(labelResult.confusion.specificity)}
+                </p>
+              </div>
+              <div>
+                <p className="text-label font-medium text-muted">Precision</p>
+                <p className="mt-1 font-mono text-body-lg font-semibold text-foreground tabular-nums">
+                  {formatPercent(labelResult.confusion.precision)}
+                </p>
+              </div>
+            </div>
           </Panel>
         </div>
       ) : null}
@@ -284,8 +287,9 @@ function RocSvg({
   points: readonly { fpr: number; tpr: number; threshold: number }[];
   operatingPoint?: { fpr: number; tpr: number };
 }) {
+  const gradId = `roc-auc-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const size = 320;
-  const padLeft = 64;
+  const padLeft = 60;
   const padBottom = 46;
   const padTop = 16;
   const padRight = 16;
@@ -295,6 +299,15 @@ function RocSvg({
   const y = (tpr: number) => padTop + (1 - tpr) * plotH;
 
   const polyline = points.map((p) => `${x(p.fpr)},${y(p.tpr)}`).join(" ");
+  const areaPath =
+    points.length >= 2
+      ? [
+          `M ${x(points[0].fpr)} ${y(0)}`,
+          ...points.map((p) => `L ${x(p.fpr)} ${y(p.tpr)}`),
+          `L ${x(points[points.length - 1].fpr)} ${y(0)}`,
+          "Z",
+        ].join(" ")
+      : "";
 
   return (
     <svg
@@ -303,6 +316,13 @@ function RocSvg({
       aria-label="Receiver Operating Characteristic curve"
       className="mx-auto block w-full max-w-sm overflow-visible"
     >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.26" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+
       {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
         <g key={tick}>
           <line
@@ -312,6 +332,7 @@ function RocSvg({
             y2={y(tick)}
             className="stroke-border"
             strokeWidth={1}
+            strokeDasharray={tick === 0 || tick === 1 ? undefined : "3 4"}
           />
           <line
             x1={x(tick)}
@@ -320,13 +341,14 @@ function RocSvg({
             y2={padTop + plotH}
             className="stroke-border"
             strokeWidth={1}
+            strokeDasharray={tick === 0 || tick === 1 ? undefined : "3 4"}
           />
           <text
-            x={padLeft - 6}
+            x={padLeft - 8}
             y={y(tick)}
             textAnchor="end"
             dominantBaseline="middle"
-            className="fill-muted font-mono text-caption tabular-nums"
+            className="fill-muted font-mono text-micro tabular-nums"
           >
             {tick.toFixed(2)}
           </text>
@@ -334,7 +356,7 @@ function RocSvg({
             x={x(tick)}
             y={padTop + plotH + 16}
             textAnchor="middle"
-            className="fill-muted font-mono text-caption tabular-nums"
+            className="fill-muted font-mono text-micro tabular-nums"
           >
             {tick.toFixed(2)}
           </text>
@@ -344,7 +366,7 @@ function RocSvg({
         x={padLeft + plotW / 2}
         y={size - 6}
         textAnchor="middle"
-        className="fill-muted font-mono text-caption uppercase tracking-caps"
+        className="fill-muted text-micro font-semibold tracking-label uppercase"
       >
         False Positive Rate (FPR)
       </text>
@@ -353,7 +375,7 @@ function RocSvg({
         y={padTop + plotH / 2}
         textAnchor="middle"
         transform={`rotate(-90 14 ${padTop + plotH / 2})`}
-        className="fill-muted font-mono text-caption uppercase tracking-caps"
+        className="fill-muted text-micro font-semibold tracking-label uppercase"
       >
         True Positive Rate (TPR)
       </text>
@@ -366,28 +388,47 @@ function RocSvg({
         strokeDasharray="4 4"
         strokeWidth={1}
       />
+      {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
       {polyline ? (
         <polyline
           fill="none"
           points={polyline}
           className="stroke-accent"
-          strokeWidth={2}
+          strokeWidth={2.25}
           strokeLinejoin="round"
         />
       ) : null}
       {operatingPoint ? (
         <g>
-          <circle
-            cx={x(operatingPoint.fpr)}
-            cy={y(operatingPoint.tpr)}
-            r={6}
-            className="fill-accent/25"
+          <line
+            x1={x(operatingPoint.fpr)}
+            x2={x(operatingPoint.fpr)}
+            y1={y(0)}
+            y2={y(operatingPoint.tpr)}
+            className="stroke-gold/45"
+            strokeDasharray="3 3"
+            strokeWidth={1}
+          />
+          <line
+            x1={x(0)}
+            x2={x(operatingPoint.fpr)}
+            y1={y(operatingPoint.tpr)}
+            y2={y(operatingPoint.tpr)}
+            className="stroke-gold/45"
+            strokeDasharray="3 3"
+            strokeWidth={1}
           />
           <circle
             cx={x(operatingPoint.fpr)}
             cy={y(operatingPoint.tpr)}
-            r={3.5}
-            className="fill-accent stroke-background"
+            r={7}
+            className="fill-gold/25"
+          />
+          <circle
+            cx={x(operatingPoint.fpr)}
+            cy={y(operatingPoint.tpr)}
+            r={4}
+            className="fill-gold stroke-background"
             strokeWidth={1.5}
           />
         </g>

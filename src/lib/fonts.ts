@@ -1,27 +1,20 @@
-import { Azeret_Mono, Bricolage_Grotesque, Fraunces } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 
-export const dashboardSans = Bricolage_Grotesque({
+export const dashboardSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-dashboard-sans",
   display: "swap",
 });
 
-export const dashboardSerif = Fraunces({
+export const dashboardMono = JetBrains_Mono({
   subsets: ["latin"],
-  style: ["normal", "italic"],
-  variable: "--font-dashboard-serif",
-  display: "swap",
-});
-
-export const dashboardMono = Azeret_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
   variable: "--font-dashboard-mono",
   display: "swap",
 });
 
 export const dashboardFontClassName = [
   dashboardSans.variable,
-  dashboardSerif.variable,
   dashboardMono.variable,
 ].join(" ");

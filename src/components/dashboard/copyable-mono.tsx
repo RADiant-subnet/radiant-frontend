@@ -37,12 +37,12 @@ export function CopyableMono({
 
   const copyIcon = (
     <span
-      className={`inline-flex shrink-0 cursor-pointer text-muted transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${
-        copied ? "opacity-100" : "opacity-60"
+      className={`inline-flex shrink-0 cursor-pointer text-muted transition-all group-hover:opacity-100 group-focus-visible:opacity-100 ${
+        copied ? "opacity-100" : "opacity-55"
       }`}
     >
       {copied ? (
-        <Check className="size-3.5 text-accent" aria-hidden />
+        <Check className="size-3.5 text-emerald" aria-hidden />
       ) : (
         <Copy className="size-3.5" aria-hidden />
       )}
@@ -50,7 +50,7 @@ export function CopyableMono({
   );
 
   const shell = cn(
-    "group inline-flex min-w-0 max-w-full items-center gap-2 font-mono text-body tracking-tight text-secondary transition-colors",
+    "group inline-flex min-w-0 max-w-full items-center gap-1.5 font-mono text-body-sm tracking-tight text-secondary transition-colors",
     className
   );
 
@@ -63,7 +63,7 @@ export function CopyableMono({
           rel="noreferrer"
           title={hint ?? value}
           aria-label={hint ?? `Open ${value}`}
-          className="truncate underline decoration-border underline-offset-4 transition-colors hover:text-foreground"
+          className="truncate text-accent/90 underline decoration-accent/30 underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
         >
           {display ?? value}
         </a>
@@ -71,7 +71,7 @@ export function CopyableMono({
           type="button"
           onClick={onCopy}
           aria-label={label}
-          className="inline-flex cursor-pointer hover:text-foreground"
+          className="inline-flex cursor-pointer rounded p-0.5 hover:bg-surface-elevated hover:text-foreground"
         >
           {copyIcon}
         </button>
@@ -87,7 +87,7 @@ export function CopyableMono({
       aria-label={label}
       className={cn(
         iconOnly ? "inline-flex" : "group inline-flex",
-        "min-w-0 max-w-full cursor-pointer items-center gap-2 font-mono text-body tracking-tight text-secondary transition-colors hover:text-foreground",
+        "min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded font-mono text-body-sm tracking-tight text-secondary transition-colors hover:text-foreground",
         className
       )}
     >

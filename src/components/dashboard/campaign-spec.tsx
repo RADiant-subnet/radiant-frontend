@@ -21,19 +21,28 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("min-w-0 px-4 py-3", className)}>
-      <p className="font-mono text-caption uppercase tracking-caps text-muted">
+    <div className={cn("min-w-0 px-5 py-3.5", className)}>
+      <p className="text-label font-semibold tracking-label text-muted uppercase">
         {label}
       </p>
-      <div className="mt-1.5 min-w-0 font-mono text-body wrap-break-word text-foreground">
+      <div className="mt-1.5 min-w-0 font-mono text-body-sm wrap-break-word text-foreground">
         {children}
       </div>
     </div>
   );
 }
 
-function GridRow(props: { label: string; children: ReactNode }) {
-  return <Row {...props} className="bg-background" />;
+function GridTile(props: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+      <p className="text-label font-semibold tracking-label text-muted uppercase">
+        {props.label}
+      </p>
+      <div className="mt-1.5 min-w-0 font-mono text-body-sm wrap-break-word text-foreground">
+        {props.children}
+      </div>
+    </div>
+  );
 }
 
 export function CampaignMetadata({
@@ -53,16 +62,48 @@ export function CampaignMetadata({
     emission_rule,
   } = manifest;
 
+  const qPct = Math.round(rule.weights.quality * 100);
+  const sPct = Math.round(rule.weights.speed * 100);
+  const cPct = Math.round(rule.weights.cost * 100);
+
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <Panel icon={Target} title="Scoring Rule & Objective">
+        <Panel icon={Target} tone="accent" title="Scoring Rule & Objective">
           <Row label="Composite weights">
-            <span className="tabular-nums text-secondary">
-              Quality {formatPercent(rule.weights.quality, 0)} · Speed{" "}
-              {formatPercent(rule.weights.speed, 0)} · Cost{" "}
-              {formatPercent(rule.weights.cost, 0)}
-            </span>
+            <div className="space-y-2">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
+                <div
+                  className="bg-accent"
+                  style={{ width: `${qPct}%` }}
+                  title={`Quality ${qPct}%`}
+                />
+                <div
+                  className="bg-emerald"
+                  style={{ width: `${sPct}%` }}
+                  title={`Speed ${sPct}%`}
+                />
+                <div
+                  className="bg-gold"
+                  style={{ width: `${cPct}%` }}
+                  title={`Cost ${cPct}%`}
+                />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 font-sans text-caption text-secondary tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-accent" />
+                  Quality {formatPercent(rule.weights.quality, 0)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-emerald" />
+                  Speed {formatPercent(rule.weights.speed, 0)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-gold" />
+                  Cost {formatPercent(rule.weights.cost, 0)}
+                </span>
+              </div>
+            </div>
           </Row>
           <Row label="Quality metric">
             <span className="text-secondary">
@@ -88,11 +129,11 @@ export function CampaignMetadata({
             </Row>
           ) : null}
           <Row label="Clinical labels">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 font-sans">
               {campaign.labels.map((label) => (
                 <span
                   key={label}
-                  className="inline-flex border border-accent/40 bg-accent-dim px-2 py-0.5 text-caption text-accent"
+                  className="inline-flex rounded-full border border-accent/25 bg-accent-dim/75 px-2.5 py-0.5 text-caption font-medium text-accent capitalize"
                 >
                   {label}
                 </span>
@@ -101,7 +142,7 @@ export function CampaignMetadata({
           </Row>
         </Panel>
 
-        <Panel icon={Cpu} title="Hardware, Sandbox & Rounds">
+        <Panel icon={Cpu} tone="emerald" title="Hardware, Sandbox & Rounds">
           <Row label="Allowed GPUs">
             <span className="text-secondary">
               {hardware.allowed_gpus.join(" · ") || "—"}
@@ -141,57 +182,58 @@ export function CampaignMetadata({
 
       <Panel
         icon={GitBranch}
+        tone="neutral"
         title="Pinned Manifest & Provenance"
-        bodyClassName="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
+        bodyClassName="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
       >
-        <GridRow label="Manifest hash">
+        <GridTile label="Manifest hash">
           <CopyableMono
             value={campaign.manifest_hash}
             display={truncateHash(campaign.manifest_hash)}
           />
-        </GridRow>
-        <GridRow label="Solution base class">
+        </GridTile>
+        <GridTile label="Solution base class">
           <CopyableMono
             value={manifest.solution.base_class}
             display={manifest.solution.base_class}
           />
-        </GridRow>
-        <GridRow label="Required SDK">
+        </GridTile>
+        <GridTile label="Required SDK">
           <span className="text-secondary">
             radiant-sdk {manifest.solution.sdk_version}
           </span>
-        </GridRow>
-        <GridRow label="Harness contract">
+        </GridTile>
+        <GridTile label="Harness contract">
           <span className="text-secondary">
             {manifest.harness.input_dtype ?? "uint16"} · max batch{" "}
             {manifest.harness.max_batch_size} ·{" "}
             {manifest.harness.prediction_decimals} decimals
           </span>
-        </GridRow>
-        <GridRow label="Gate rules">
+        </GridTile>
+        <GridTile label="Gate rules">
           <span className="text-secondary">
             {gates.weights_formats.join(", ") || "safetensors"} ·{" "}
             {gates.obfuscation_rules ?? "radiant-v1"}
           </span>
-        </GridRow>
-        <GridRow label="Emission rule">
+        </GridTile>
+        <GridTile label="Emission rule">
           <span className="tabular-nums text-secondary">
             {emission_rule.name}: {formatPercent(emission_rule.start_weight, 1)}{" "}
             → {formatPercent(emission_rule.floor_weight, 1)} /{" "}
             {emission_rule.decay_blocks.toLocaleString("en-US")} blocks
           </span>
-        </GridRow>
-        <GridRow label="Data pool">
+        </GridTile>
+        <GridTile label="Data pool">
           <span className="text-secondary">
             {manifest.data_pool.source} · {manifest.data_pool.api_version}
           </span>
-        </GridRow>
-        <GridRow label="Manifest format">
+        </GridTile>
+        <GridTile label="Manifest format">
           <span className="text-secondary">
             v{manifest.manifest_version} · format {manifest.solution.format}
           </span>
-        </GridRow>
-        <GridRow label="Opened at block">
+        </GridTile>
+        <GridTile label="Opened at block">
           {campaign.opened_at_block !== null ? (
             <CopyableMono
               value={String(campaign.opened_at_block)}
@@ -200,21 +242,22 @@ export function CampaignMetadata({
           ) : (
             <span className="text-muted">—</span>
           )}
-        </GridRow>
+        </GridTile>
       </Panel>
 
       <Panel
         icon={ShieldCheck}
+        tone="gold"
         title="Submission Fee History"
         meta={`${campaign.submission_fee_history.length} entr${campaign.submission_fee_history.length === 1 ? "y" : "ies"}`}
       >
         {campaign.submission_fee_history.map((entry) => (
           <div
             key={entry.effective_from_block}
-            className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 font-mono text-body"
+            className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 font-mono text-body-sm"
           >
             <div className="flex items-center gap-3">
-              <span className="text-foreground tabular-nums">
+              <span className="rounded-md bg-gold-dim px-2 py-0.5 font-semibold text-gold tabular-nums">
                 {entry.amount_tao} {feeCurrency}
               </span>
               <span className="text-muted">

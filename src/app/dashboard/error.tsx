@@ -17,7 +17,7 @@ export default function DashboardError({
       <button
         type="button"
         onClick={reset}
-        className="border border-border px-4 py-2 font-mono text-caption uppercase tracking-caps text-foreground hover:border-accent"
+        className="rounded-lg border border-accent/40 bg-accent-dim px-4 py-2 text-body-sm font-semibold text-accent transition-colors hover:border-accent hover:text-foreground"
       >
         Retry
       </button>
