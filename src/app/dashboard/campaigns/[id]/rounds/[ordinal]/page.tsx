@@ -88,12 +88,9 @@ async function RoundSections({
 
       <RoundStats round={round} now={now} />
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
-        <div className="min-w-0">
-          <RoundEntries round={round} />
-        </div>
-        <RoundMetadata round={round} network={info?.network ?? "test"} />
-      </div>
+      <RoundEntries round={round} />
+
+      <RoundMetadata round={round} network={info?.network ?? "test"} />
     </div>
   );
 }

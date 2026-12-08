@@ -181,14 +181,26 @@ export function CampaignMetadata({
             {emission_rule.decay_blocks.toLocaleString("en-US")} blocks
           </span>
         </GridRow>
-        {campaign.opened_at_block !== null ? (
-          <GridRow label="Opened at block">
+        <GridRow label="Data pool">
+          <span className="text-secondary">
+            {manifest.data_pool.source} · {manifest.data_pool.api_version}
+          </span>
+        </GridRow>
+        <GridRow label="Manifest format">
+          <span className="text-secondary">
+            v{manifest.manifest_version} · format {manifest.solution.format}
+          </span>
+        </GridRow>
+        <GridRow label="Opened at block">
+          {campaign.opened_at_block !== null ? (
             <CopyableMono
               value={String(campaign.opened_at_block)}
               display={campaign.opened_at_block.toLocaleString("en-US")}
             />
-          </GridRow>
-        ) : null}
+          ) : (
+            <span className="text-muted">—</span>
+          )}
+        </GridRow>
       </Panel>
 
       <Panel

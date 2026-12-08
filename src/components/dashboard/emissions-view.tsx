@@ -30,6 +30,10 @@ export function EmissionsView({
     ([, a], [, b]) => b - a
   );
 
+  const activeCampaignCount = weights.breakdown.filter(
+    (b) => b.status === "active"
+  ).length;
+
   return (
     <div className="space-y-8">
       <StatStrip
@@ -44,7 +48,7 @@ export function EmissionsView({
               {formatPercent(activeWeight, 2)}
             </span>
           }
-          hint={`${weights.breakdown.filter((b) => b.status === "active").length} active leader campaign(s)`}
+          hint={`${activeCampaignCount} active leader campaign${activeCampaignCount === 1 ? "" : "s"}`}
         />
         <StatTile
           icon={Flame}

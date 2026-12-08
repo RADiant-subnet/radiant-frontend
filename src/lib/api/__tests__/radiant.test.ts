@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  auditRoundEntry,
   binaryAuroc,
   chanceAdjustedFbeta,
   confusionAtThreshold,
   qualityCurve,
 } from "@/lib/api/audit-math";
+import { formatScore } from "@/lib/api/format";
+import {
+  mockGetCampaignSubmissionDetail,
+  mockGetRoundByOrdinal,
+  mockGetRoundEvidence,
+  mockListRounds,
+  mockListSubmissions,
+} from "@/lib/api/mocks";
 import {
   parseCampaign,
   parseCampaignSubmissionDetail,
@@ -247,5 +256,49 @@ describe("routes and submissions view", () => {
     );
     expect(view.total).toBe(2);
     expect(view.rows[0].submission_id).toBe(2);
+  });
+
+  it("formats tabular scores to uniform 4 decimals", () => {
+    expect(formatScore(0.788)).toBe("0.7880");
+    expect(formatScore(1)).toBe("1.0000");
+    expect(formatScore(-0.00001)).toBe("0.0000");
+  });
+});
+
+describe("mock fixture integrity", () => {
+  it("recomputes exact verified audit match across all mock rounds", () => {
+    const campaignId = "testnet-cxr-01";
+    const rounds = mockListRounds(campaignId);
+    const subs = mockListSubmissions(campaignId);
+    const queuedCount = subs.submissions.filter(
+      (s) => s.state === "queued"
+    ).length;
+    expect(rounds.queued_challengers).toBe(queuedCount);
+
+    for (const ordinal of [1, 2, 3]) {
+      const round = mockGetRoundByOrdinal(campaignId, ordinal);
+      expect(round).not.toBeNull();
+      const evidence = mockGetRoundEvidence(round!.round_id);
+      expect(evidence.items).toHaveLength(100);
+      expect(evidence.round_ordinal).toBe(ordinal);
+
+      for (const entry of evidence.entries) {
+        const res = auditRoundEntry(evidence, entry);
+        expect(res.qualityDelta).not.toBeNull();
+        expect(res.qualityDelta!).toBeLessThanOrEqual(1e-6);
+
+        // Every mock entry's submission must resolve without 404.
+        const detail = mockGetCampaignSubmissionDetail(
+          campaignId,
+          entry.sha256
+        );
+        expect(detail.submission).not.toBeNull();
+      }
+    }
+
+    const r2 = mockGetRoundByOrdinal(campaignId, 2)!;
+    const r3 = mockGetRoundByOrdinal(campaignId, 3)!;
+    expect(r2.overtaken).toBe(false);
+    expect(r2.seed_block).not.toBe(r3.seed_block);
   });
 });

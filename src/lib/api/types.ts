@@ -348,7 +348,7 @@ export type SubmissionRow = {
   submission_id: number;
   hotkey: string;
   sha256: string;
-  code_sha256: string;
+  code_sha256: string | null;
   state: string;
   gpu: string | null;
   commit_block: number;

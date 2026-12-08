@@ -36,13 +36,15 @@ export function Panel({
 
 export function PanelRow({
   label,
+  className,
   children,
 }: {
   label: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="px-4 py-3">
+    <div className={cn("px-4 py-3", className)}>
       <p className="font-mono text-caption uppercase tracking-caps text-muted">
         {label}
       </p>

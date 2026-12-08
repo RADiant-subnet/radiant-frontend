@@ -24,7 +24,7 @@ import {
 } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
 import { truncateHash } from "@/lib/api/format";
-import { isTerminalState } from "@/lib/api/types";
+import { isFailedState, isTerminalState } from "@/lib/api/types";
 import {
   campaignHref,
   decodeSubmissionHash,
@@ -114,6 +114,7 @@ async function SubmissionSections({
     eligibleAt: reveal?.eligible_at ?? null,
     delaySeconds: reveal?.delay_s ?? null,
     fastReveal: reveal?.fast_reveal ?? false,
+    ineligible: isFailedState(record.state) && !record.revealed,
     downloadUrl: reveal?.download_url ?? null,
     downloadable: isSafeArtifactUrl(reveal?.download_url),
     rawProxyHref: `/api/campaigns/${encodeURIComponent(campaignId)}/submissions/${encodeURIComponent(sha256)}/solution?raw=1`,

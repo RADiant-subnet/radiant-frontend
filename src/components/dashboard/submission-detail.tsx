@@ -111,11 +111,30 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
 
   const startedAt =
     record.created_at ?? record.events[0]?.at ?? new Date().toISOString();
-  const lastAt = record.events.at(-1)?.at ?? record.updated_at ?? startedAt;
+  const settlementEvent = [...record.events]
+    .reverse()
+    .find((e) => e.state !== "revealed");
+  const lastAt = settlementEvent?.at ?? record.updated_at ?? startedAt;
   const settledMs = elapsedBetween(startedAt, lastAt) ?? 0;
   const runningMs = elapsedBetween(startedAt, new Date().toISOString()) ?? 0;
 
   const latestRound = record.round_entries[0] ?? null;
+  const scoreHint =
+    latestRound?.quality_score != null
+      ? `quality Q = ${formatScore(latestRound.quality_score)}`
+      : record.state === "rejected"
+        ? "rejected at gate"
+        : record.state === "duplicate"
+          ? "duplicate submission"
+          : record.state === "infra_failed"
+            ? "infra failure (retryable)"
+            : "awaiting round";
+  const revealHint =
+    record.revealed && record.revealed_at
+      ? formatUtcShort(record.revealed_at) + " UTC"
+      : failed
+        ? "not eligible (not scored)"
+        : "withheld until reveal delay";
 
   return (
     <StatStrip
@@ -173,22 +192,14 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
               : "—"}
           </span>
         }
-        hint={
-          latestRound?.quality_score != null
-            ? `quality Q = ${formatScore(latestRound.quality_score)}`
-            : "awaiting round"
-        }
+        hint={scoreHint}
       />
 
       <StatTile
         icon={Eye}
         label="Reveal"
         value={record.revealed ? "Public" : "Private"}
-        hint={
-          record.revealed && record.revealed_at
-            ? formatUtcShort(record.revealed_at) + " UTC"
-            : "withheld until reveal delay"
-        }
+        hint={revealHint}
       />
     </StatStrip>
   );

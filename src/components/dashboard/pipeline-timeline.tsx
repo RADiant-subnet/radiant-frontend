@@ -90,6 +90,24 @@ export function PipelineTimeline({
       title="Gate & Round Pipeline"
       meta={`${doneCount}/${allStates.length} stages`}
     >
+      {reasonCode || reasonDetail ? (
+        <div className="bg-rust/5 px-4 py-4">
+          <Eyebrow size="caption" tone="rust">
+            {infraFailed
+              ? "Infrastructure Failure (Retryable)"
+              : "Gate Failure"}
+          </Eyebrow>
+          {reasonCode ? (
+            <p className="mt-2 font-mono text-body text-rust">{reasonCode}</p>
+          ) : null}
+          {reasonDetail ? (
+            <pre className="mt-2 max-h-48 overflow-auto border border-rust/30 bg-background px-3 py-2 font-mono text-caption leading-relaxed text-secondary">
+              {reasonDetail}
+            </pre>
+          ) : null}
+        </div>
+      ) : null}
+
       {SUBMISSION_PHASES.map((phase) => {
         const steps = phase.states.map((state) => {
           const ev = firstByState.get(state) ?? null;
@@ -228,24 +246,6 @@ export function PipelineTimeline({
               );
             })}
           </ol>
-        </div>
-      ) : null}
-
-      {reasonCode || reasonDetail ? (
-        <div className="bg-rust/5 px-4 py-4">
-          <Eyebrow size="caption" tone="rust">
-            {infraFailed
-              ? "Infrastructure Failure (Retryable)"
-              : "Gate Failure"}
-          </Eyebrow>
-          {reasonCode ? (
-            <p className="mt-2 font-mono text-body text-rust">{reasonCode}</p>
-          ) : null}
-          {reasonDetail ? (
-            <pre className="mt-2 max-h-48 overflow-auto border border-rust/30 bg-background px-3 py-2 font-mono text-caption leading-relaxed text-secondary">
-              {reasonDetail}
-            </pre>
-          ) : null}
         </div>
       ) : null}
     </Panel>

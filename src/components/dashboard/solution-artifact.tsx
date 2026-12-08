@@ -11,6 +11,7 @@ export type SolutionAvailability = {
   eligibleAt: string | null;
   delaySeconds: number | null;
   fastReveal: boolean;
+  ineligible?: boolean;
   downloadUrl: string | null;
   downloadable: boolean;
   rawProxyHref: string;
@@ -83,6 +84,13 @@ export function SolutionArtifact({
   }, [campaignId, sha256, state.revealed, state.eligibleAt]);
 
   if (!state.revealed) {
+    if (state.ineligible) {
+      return (
+        <p className="text-body text-muted">
+          Not eligible for public reveal (submission did not complete a round).
+        </p>
+      );
+    }
     return (
       <div className="space-y-1.5 text-body">
         <p className="text-muted">

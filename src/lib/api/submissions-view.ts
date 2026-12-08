@@ -97,7 +97,7 @@ export function buildSubmissionsView(
     if (!needle) return true;
     return (
       row.sha256.toLowerCase().includes(needle) ||
-      row.code_sha256.toLowerCase().includes(needle) ||
+      (row.code_sha256 ?? "").toLowerCase().includes(needle) ||
       row.hotkey.toLowerCase().includes(needle) ||
       (row.gpu ?? "").toLowerCase().includes(needle) ||
       (row.reason_code ?? "").toLowerCase().includes(needle) ||

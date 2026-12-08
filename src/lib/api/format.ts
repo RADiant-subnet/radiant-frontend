@@ -58,13 +58,10 @@ export function formatUtcTime(iso: string): string {
   }).format(date);
 }
 
-export function formatScore(value: number, maxDecimals = 4): string {
+export function formatScore(value: number, decimals = 4): string {
   if (!Number.isFinite(value)) return "—";
-  const formatted = value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDecimals,
-  });
-  return formatted === "-0.00" ? "0.00" : formatted;
+  const formatted = value.toFixed(decimals);
+  return Number(formatted) === 0 ? (0).toFixed(decimals) : formatted;
 }
 
 export function formatPercent(value: number, decimals = 1): string {

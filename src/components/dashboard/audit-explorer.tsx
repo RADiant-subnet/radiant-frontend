@@ -200,7 +200,13 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
             }
             bodyClassName="p-4 sm:p-5"
           >
-            <RocSvg points={labelResult.roc} />
+            <RocSvg
+              points={labelResult.roc}
+              operatingPoint={{
+                fpr: 1 - labelResult.confusion.specificity,
+                tpr: labelResult.confusion.recall,
+              }}
+            />
           </Panel>
 
           <Panel
@@ -273,14 +279,20 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
 
 function RocSvg({
   points,
+  operatingPoint,
 }: {
   points: readonly { fpr: number; tpr: number; threshold: number }[];
+  operatingPoint?: { fpr: number; tpr: number };
 }) {
-  const size = 280;
-  const pad = 34;
-  const plot = size - pad * 2;
-  const x = (fpr: number) => pad + fpr * plot;
-  const y = (tpr: number) => pad + (1 - tpr) * plot;
+  const size = 320;
+  const padLeft = 64;
+  const padBottom = 46;
+  const padTop = 16;
+  const padRight = 16;
+  const plotW = size - padLeft - padRight;
+  const plotH = size - padTop - padBottom;
+  const x = (fpr: number) => padLeft + fpr * plotW;
+  const y = (tpr: number) => padTop + (1 - tpr) * plotH;
 
   const polyline = points.map((p) => `${x(p.fpr)},${y(p.tpr)}`).join(" ");
 
@@ -294,8 +306,8 @@ function RocSvg({
       {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
         <g key={tick}>
           <line
-            x1={pad}
-            x2={pad + plot}
+            x1={padLeft}
+            x2={padLeft + plotW}
             y1={y(tick)}
             y2={y(tick)}
             className="stroke-border"
@@ -304,13 +316,13 @@ function RocSvg({
           <line
             x1={x(tick)}
             x2={x(tick)}
-            y1={pad}
-            y2={pad + plot}
+            y1={padTop}
+            y2={padTop + plotH}
             className="stroke-border"
             strokeWidth={1}
           />
           <text
-            x={pad - 6}
+            x={padLeft - 6}
             y={y(tick)}
             textAnchor="end"
             dominantBaseline="middle"
@@ -320,7 +332,7 @@ function RocSvg({
           </text>
           <text
             x={x(tick)}
-            y={pad + plot + 16}
+            y={padTop + plotH + 16}
             textAnchor="middle"
             className="fill-muted font-mono text-caption tabular-nums"
           >
@@ -328,6 +340,23 @@ function RocSvg({
           </text>
         </g>
       ))}
+      <text
+        x={padLeft + plotW / 2}
+        y={size - 6}
+        textAnchor="middle"
+        className="fill-muted font-mono text-caption uppercase tracking-caps"
+      >
+        False Positive Rate (FPR)
+      </text>
+      <text
+        x={14}
+        y={padTop + plotH / 2}
+        textAnchor="middle"
+        transform={`rotate(-90 14 ${padTop + plotH / 2})`}
+        className="fill-muted font-mono text-caption uppercase tracking-caps"
+      >
+        True Positive Rate (TPR)
+      </text>
       <line
         x1={x(0)}
         y1={y(0)}
@@ -345,6 +374,23 @@ function RocSvg({
           strokeWidth={2}
           strokeLinejoin="round"
         />
+      ) : null}
+      {operatingPoint ? (
+        <g>
+          <circle
+            cx={x(operatingPoint.fpr)}
+            cy={y(operatingPoint.tpr)}
+            r={6}
+            className="fill-accent/25"
+          />
+          <circle
+            cx={x(operatingPoint.fpr)}
+            cy={y(operatingPoint.tpr)}
+            r={3.5}
+            className="fill-accent stroke-background"
+            strokeWidth={1.5}
+          />
+        </g>
       ) : null}
     </svg>
   );

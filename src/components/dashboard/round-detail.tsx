@@ -185,66 +185,68 @@ export function RoundMetadata({
   network: NetworkName;
 }) {
   return (
-    <aside className="space-y-6">
-      <Panel icon={Hash} title="Round Metadata">
-        <PanelRow label="Round ID">
-          <CopyableMono value={String(round.round_id)} />
-        </PanelRow>
-        <PanelRow label="Seed Block">
-          <CopyableMono
-            value={String(round.seed_block)}
-            display={round.seed_block.toLocaleString("en-US")}
-            href={blockExplorerHref(round.seed_block, network)}
-          />
-        </PanelRow>
-        <PanelRow label="Leader Quality">
-          <span className="tabular-nums text-secondary">
-            {round.leader_quality !== null
-              ? formatScore(round.leader_quality)
-              : "—"}
-          </span>
-        </PanelRow>
-        <PanelRow label="Eligible Labels">
+    <Panel
+      icon={Hash}
+      title="Round Metadata"
+      bodyClassName="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
+    >
+      <PanelRow label="Round ID" className="bg-background">
+        <CopyableMono value={String(round.round_id)} />
+      </PanelRow>
+      <PanelRow label="Seed Block" className="bg-background">
+        <CopyableMono
+          value={String(round.seed_block)}
+          display={round.seed_block.toLocaleString("en-US")}
+          href={blockExplorerHref(round.seed_block, network)}
+        />
+      </PanelRow>
+      <PanelRow label="Leader Quality" className="bg-background">
+        <span className="tabular-nums text-secondary">
+          {round.leader_quality !== null
+            ? formatScore(round.leader_quality)
+            : "—"}
+        </span>
+      </PanelRow>
+      <PanelRow label="Eligible Labels" className="bg-background">
+        <div className="flex flex-wrap gap-1.5">
+          {round.eligible_labels.length > 0 ? (
+            round.eligible_labels.map((label) => (
+              <span
+                key={label}
+                className="border border-accent/40 bg-accent-dim px-2 py-0.5 text-caption text-accent"
+              >
+                {label}
+              </span>
+            ))
+          ) : (
+            <span className="text-muted">—</span>
+          )}
+        </div>
+      </PanelRow>
+      {round.skipped_labels.length > 0 ? (
+        <PanelRow label="Skipped Labels" className="bg-background">
           <div className="flex flex-wrap gap-1.5">
-            {round.eligible_labels.length > 0 ? (
-              round.eligible_labels.map((label) => (
-                <span
-                  key={label}
-                  className="border border-accent/40 bg-accent-dim px-2 py-0.5 text-caption text-accent"
-                >
-                  {label}
-                </span>
-              ))
-            ) : (
-              <span className="text-muted">—</span>
-            )}
+            {round.skipped_labels.map((label) => (
+              <span
+                key={label}
+                className="border border-rust/40 px-2 py-0.5 text-caption text-rust"
+              >
+                {label}
+              </span>
+            ))}
           </div>
         </PanelRow>
-        {round.skipped_labels.length > 0 ? (
-          <PanelRow label="Skipped Labels">
-            <div className="flex flex-wrap gap-1.5">
-              {round.skipped_labels.map((label) => (
-                <span
-                  key={label}
-                  className="border border-rust/40 px-2 py-0.5 text-caption text-rust"
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
-          </PanelRow>
-        ) : null}
-        <PanelRow label="Started">
-          <span className="text-secondary">
-            {round.started_at ? formatUtc(round.started_at) : "—"}
-          </span>
-        </PanelRow>
-        <PanelRow label="Settled">
-          <span className="text-secondary">
-            {round.settled_at ? formatUtc(round.settled_at) : "Not settled yet"}
-          </span>
-        </PanelRow>
-      </Panel>
-    </aside>
+      ) : null}
+      <PanelRow label="Started" className="bg-background">
+        <span className="text-secondary">
+          {round.started_at ? formatUtc(round.started_at) : "—"}
+        </span>
+      </PanelRow>
+      <PanelRow label="Settled" className="bg-background">
+        <span className="text-secondary">
+          {round.settled_at ? formatUtc(round.settled_at) : "Not settled yet"}
+        </span>
+      </PanelRow>
+    </Panel>
   );
 }

@@ -630,7 +630,7 @@ export function parseSubmissionsPage(
       submission_id: asNumber(r.submission_id),
       hotkey: asString(r.hotkey),
       sha256: asString(r.sha256),
-      code_sha256: asString(r.code_sha256),
+      code_sha256: asNullableString(r.code_sha256),
       state: asString(r.state, "pending"),
       gpu: asNullableString(r.gpu),
       commit_block: asNumber(r.commit_block),
