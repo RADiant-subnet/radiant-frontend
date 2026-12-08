@@ -1,0 +1,445 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { formatScore } from "@/lib/api/format";
+import type { ScoreProgressPoint } from "@/lib/api/types";
+
+const PAD = { top: 16, right: 16, bottom: 30, left: 48 };
+const LEADER_HALO_R = 7;
+const HEIGHT = 300;
+const COMPACT_HEIGHT = 240;
+const SSR_WIDTH = 900;
+const COMPACT_BELOW = 560;
+const MAX_X_LABELS = 7;
+
+type Domain = { min: number; max: number; ticks: number[] };
+
+function niceDomain(values: readonly number[], tickCount = 4): Domain {
+  const min = 0;
+  const max = Math.max(1, ...values);
+  const span = max - min || 1;
+  const rawStep = span / tickCount;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const normalized = rawStep / magnitude;
+  const step =
+    (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) *
+    magnitude;
+
+  const niceMin = Math.floor(min / step) * step;
+  const niceMax = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  const count = Math.round((niceMax - niceMin) / step);
+  for (let i = 0; i <= count; i += 1) {
+    ticks.push(Number((niceMin + i * step).toPrecision(12)));
+  }
+  return { min: niceMin, max: niceMax, ticks };
+}
+
+function labelledOrdinals(count: number): Set<number> {
+  const shown = new Set<number>();
+  if (count === 0) return shown;
+  const stride = Math.max(1, Math.ceil(count / MAX_X_LABELS));
+  for (let i = 0; i < count - 1; i += stride) shown.add(i);
+  if (stride > 1) shown.delete(count - 2);
+  shown.add(count - 1);
+  return shown;
+}
+
+const useBeforePaint =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function useMeasuredWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(SSR_WIDTH);
+
+  useBeforePaint(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (node.clientWidth > 0) setWidth(node.clientWidth);
+    const observer = new ResizeObserver(([entry]) => {
+      const next = entry?.contentRect.width;
+      if (next && next > 0) setWidth(next);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, width };
+}
+
+function statusNote(point: ScoreProgressPoint): string {
+  if (point.leader_score !== null) return "";
+  return point.status === "void"
+    ? "voided, no score"
+    : point.status === "completed"
+      ? "no leader score"
+      : `${point.status}, not scored yet`;
+}
+
+export function ScoreProgressChart({
+  points,
+  scoringLabel,
+}: {
+  points: readonly ScoreProgressPoint[];
+  scoringLabel: string;
+}) {
+  const { ref, width } = useMeasuredWidth();
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const clipId = `score-plot-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+
+  const compact = width < COMPACT_BELOW;
+  const height = compact ? COMPACT_HEIGHT : HEIGHT;
+  const plotLeft = compact ? PAD.left - 8 : PAD.left;
+  const plotWidth = Math.max(1, width - plotLeft - PAD.right);
+  const plotHeight = Math.max(1, height - PAD.top - PAD.bottom);
+  const plotBottom = PAD.top + plotHeight;
+
+  const scores = points.flatMap((point) => [
+    ...(point.leader_score !== null ? [point.leader_score] : []),
+    ...point.entries.flatMap((entry) =>
+      entry.final_score !== null ? [entry.final_score] : []
+    ),
+  ]);
+  const domain = niceDomain(scores);
+
+  const xFor = (index: number) =>
+    points.length <= 1
+      ? plotLeft + plotWidth / 2
+      : plotLeft + (index / (points.length - 1)) * plotWidth;
+
+  const yFor = (score: number) =>
+    plotBottom -
+    ((score - domain.min) / (domain.max - domain.min || 1)) * plotHeight;
+
+  const scored = points.flatMap((point, index) =>
+    point.leader_score !== null
+      ? [{ index, x: xFor(index), y: yFor(point.leader_score) }]
+      : []
+  );
+
+  const xLabels = labelledOrdinals(points.length);
+  const active = activeIndex === null ? null : (points[activeIndex] ?? null);
+
+  const pickNearest = useCallback(
+    (clientX: number) => {
+      const node = ref.current;
+      if (!node || points.length === 0) return;
+      const box = node.getBoundingClientRect();
+      const local = clientX - box.left;
+      const step = points.length <= 1 ? 1 : plotWidth / (points.length - 1);
+      const index = Math.round((local - plotLeft) / step);
+      setActiveIndex(Math.max(0, Math.min(points.length - 1, index)));
+    },
+    [plotLeft, plotWidth, points.length, ref]
+  );
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const last = points.length - 1;
+    const current = activeIndex ?? last;
+    const next =
+      event.key === "ArrowLeft"
+        ? current - 1
+        : event.key === "ArrowRight"
+          ? current + 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (next === null) {
+      if (event.key === "Escape") setActiveIndex(null);
+      return;
+    }
+    event.preventDefault();
+    setActiveIndex(Math.max(0, Math.min(last, next)));
+  };
+
+  const best = scored.length
+    ? Math.max(...scored.map(({ index }) => points[index].leader_score ?? 0))
+    : null;
+  const summary =
+    scored.length === 0
+      ? `No round in this campaign has produced a leader score yet. ${points.length} rounds recorded.`
+      : `Leader ${scoringLabel} across ${points.length} rounds, from round ${points[0].round_ordinal} to round ${points[points.length - 1].round_ordinal}. Best score ${formatScore(best ?? 0)}.`;
+
+  return (
+    <figure className="m-0">
+      <div
+        ref={ref}
+        tabIndex={0}
+        role="group"
+        aria-label={`${summary} Use left and right arrow keys to inspect each round.`}
+        onPointerMove={(event) => pickNearest(event.clientX)}
+        onPointerDown={(event) => pickNearest(event.clientX)}
+        onPointerLeave={() => setActiveIndex(null)}
+        onKeyDown={onKeyDown}
+        onBlur={() => setActiveIndex(null)}
+        className="relative w-full touch-pan-y select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+      >
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={summary}
+          className="block overflow-visible"
+        >
+          {domain.ticks.map((tick) => (
+            <g key={tick}>
+              <line
+                x1={plotLeft}
+                x2={plotLeft + plotWidth}
+                y1={yFor(tick)}
+                y2={yFor(tick)}
+                className={
+                  tick === 0 ? "stroke-border-strong" : "stroke-border"
+                }
+                strokeWidth={1}
+                shapeRendering="crispEdges"
+              />
+              <text
+                x={plotLeft - 10}
+                y={yFor(tick)}
+                textAnchor="end"
+                dominantBaseline="middle"
+                className="fill-muted font-mono text-caption tabular-nums"
+              >
+                {formatScore(tick, 2)}
+              </text>
+            </g>
+          ))}
+
+          {points.map((point, index) =>
+            xLabels.has(index) ? (
+              <text
+                key={point.round_id}
+                x={xFor(index)}
+                y={plotBottom + 18}
+                textAnchor={
+                  index === 0
+                    ? "start"
+                    : index === points.length - 1
+                      ? "end"
+                      : "middle"
+                }
+                className="fill-muted font-mono text-caption tabular-nums"
+              >
+                R{point.round_ordinal}
+              </text>
+            ) : null
+          )}
+
+          {points.map((point, index) =>
+            point.status === "void" ? (
+              <line
+                key={`void-${point.round_id}`}
+                x1={xFor(index)}
+                x2={xFor(index)}
+                y1={plotBottom}
+                y2={plotBottom + 5}
+                className="stroke-rust"
+                strokeWidth={1.5}
+                shapeRendering="crispEdges"
+              />
+            ) : null
+          )}
+
+          <defs>
+            <clipPath id={clipId}>
+              <rect
+                x={0}
+                y={0}
+                width={width}
+                height={plotBottom + LEADER_HALO_R}
+              />
+            </clipPath>
+          </defs>
+
+          <g clipPath={`url(#${clipId})`}>
+            {scored.slice(0, -1).map((from, i) => {
+              const to = scored[i + 1];
+              const contiguous = to.index === from.index + 1;
+              return (
+                <line
+                  key={`link-${from.index}`}
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  className="stroke-accent"
+                  strokeWidth={1.5}
+                  strokeDasharray={contiguous ? undefined : "4 4"}
+                  strokeLinecap="round"
+                />
+              );
+            })}
+
+            {points.map((point, index) =>
+              point.entries.map((entry) =>
+                entry.final_score !== null &&
+                entry.final_score !== point.leader_score ? (
+                  <circle
+                    key={`${point.round_id}-${entry.entry_id}`}
+                    cx={xFor(index)}
+                    cy={yFor(entry.final_score)}
+                    r={2.5}
+                    className="fill-secondary/50"
+                  />
+                ) : null
+              )
+            )}
+
+            {active && activeIndex !== null ? (
+              <line
+                x1={xFor(activeIndex)}
+                x2={xFor(activeIndex)}
+                y1={PAD.top}
+                y2={plotBottom}
+                className="stroke-border-strong"
+                strokeWidth={1}
+                shapeRendering="crispEdges"
+              />
+            ) : null}
+
+            {scored.map(({ index, x, y }, i) => {
+              const isLast = i === scored.length - 1;
+              const isActive = index === activeIndex;
+              return (
+                <g key={`dot-${index}`}>
+                  {isLast ? (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={LEADER_HALO_R}
+                      className="fill-accent/20"
+                    />
+                  ) : null}
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={isActive ? 4.5 : 3}
+                    className="fill-accent"
+                  />
+                  {isActive ? (
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={4.5}
+                      className="fill-none stroke-background"
+                      strokeWidth={1.5}
+                    />
+                  ) : null}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+
+        {active && activeIndex !== null ? (
+          <Tooltip
+            point={active}
+            x={xFor(activeIndex)}
+            width={width}
+            compact={compact}
+            anchor={
+              yFor(active.leader_score ?? domain.min) < PAD.top + plotHeight / 2
+                ? "bottom"
+                : "top"
+            }
+            bottomInset={height - plotBottom}
+          />
+        ) : null}
+      </div>
+
+      <figcaption className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-caption text-muted">
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-px w-4 bg-accent" aria-hidden />
+          Winning score
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span
+            className="inline-block size-1.5 bg-secondary/40"
+            aria-hidden
+          />
+          Other entries
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-2 w-px bg-rust" aria-hidden />
+          Void round
+        </span>
+        <span className="ml-auto">{scoringLabel}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function Tooltip({
+  point,
+  x,
+  width,
+  compact,
+  anchor,
+  bottomInset,
+}: {
+  point: ScoreProgressPoint;
+  x: number;
+  width: number;
+  compact: boolean;
+  anchor: "top" | "bottom";
+  bottomInset: number;
+}) {
+  const boxWidth = compact ? 196 : 240;
+  const left = Math.max(0, Math.min(width - boxWidth, x - boxWidth / 2));
+  const scoredEntries = point.entries.filter((e) => e.final_score !== null);
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        left,
+        width: boxWidth,
+        ...(anchor === "top" ? { top: PAD.top } : { bottom: bottomInset + 8 }),
+      }}
+      className="pointer-events-none absolute z-10 border border-border-strong bg-background px-3 py-2.5 font-mono text-caption shadow-lg"
+    >
+      <p className="flex items-baseline justify-between gap-3 text-muted">
+        <span className="uppercase tracking-caps">
+          Round {point.round_ordinal}
+        </span>
+        <span className={point.status === "void" ? "text-rust" : "text-muted"}>
+          {point.status}
+        </span>
+      </p>
+      <p className="mt-2 text-body text-foreground tabular-nums">
+        {point.leader_score === null ? (
+          <span className="text-muted">{statusNote(point) || "no score"}</span>
+        ) : (
+          <>
+            Score {formatScore(point.leader_score)}
+            {point.leader_quality !== null
+              ? ` · Q ${formatScore(point.leader_quality)}`
+              : ""}
+          </>
+        )}
+      </p>
+      {scoredEntries.length > 0 ? (
+        <p className="mt-1.5 text-muted">
+          {scoredEntries.length} scored
+          {point.entries.length > scoredEntries.length
+            ? ` · ${point.entries.length - scoredEntries.length} failed`
+            : ""}
+          {point.overtaken ? " · crown changed" : ""}
+        </p>
+      ) : null}
+    </div>
+  );
+}

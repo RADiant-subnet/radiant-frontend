@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import {
+  binaryAuroc,
+  chanceAdjustedFbeta,
+  confusionAtThreshold,
+  qualityCurve,
+} from "@/lib/api/audit-math";
+import {
+  parseCampaign,
+  parseRoundsPage,
+  parseScoreProgress,
+  parseSubmissionLookup,
+  parseWeightSet,
+} from "@/lib/api/parse";
+import {
+  campaignListHref,
+  decodeSubmissionHash,
+  isSubmissionHash,
+  parseEntryId,
+  parseRoundOrdinal,
+  roundAuditHref,
+} from "@/lib/routes";
+import { buildSubmissionsView } from "@/lib/api/submissions-view";
+
+describe("audit-math", () => {
+  it("computes exact binary AUROC with midpoint tie handling", () => {
+    const auroc = binaryAuroc([1, 1, 0, 0], [0.9, 0.5, 0.5, 0.1]);
+    expect(auroc).toBeCloseTo(0.875, 6);
+  });
+
+  it("matches RADiant quality_curve piecewise diminishing returns", () => {
+    const curve = { chance: 0.5, knee: 0.8, knee_value: 0.8, curvature: 2.0 };
+    expect(qualityCurve(0.5, curve)).toBe(0);
+    expect(qualityCurve(0.65, curve)).toBeCloseTo(0.4, 6);
+    expect(qualityCurve(0.8, curve)).toBeCloseTo(0.8, 6);
+    expect(qualityCurve(0.9, curve)).toBeCloseTo(0.95, 6);
+  });
+
+  it("computes confusion matrix and chance-adjusted F2-beta", () => {
+    const cm = confusionAtThreshold([1, 1, 0, 0], [0.8, 0.2, 0.1, 0.7], 0.5, 2);
+    expect(cm.tp).toBe(1);
+    expect(cm.fp).toBe(1);
+    expect(cm.fn).toBe(1);
+    expect(cm.tn).toBe(1);
+    const adj = chanceAdjustedFbeta(cm.fbeta, 2, 2, 2);
+    expect(adj).toBeGreaterThanOrEqual(0);
+    expect(adj).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("parsers", () => {
+  it("parses campaign manifest including both canonical and legacy key names", () => {
+    const camp = parseCampaign({
+      campaign_id: "testnet-cxr-01",
+      title: "Testnet CXR",
+      status: "open",
+      manifest_hash: "sha256:" + "1".repeat(64),
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "testnet-cxr-01",
+        labels: ["tuberculosis"],
+        limits: {
+          eval_timeout_min_s: 300,
+          eval_timeout_per_megapixel_s: 0.05,
+        },
+        gates: {
+          weights_formats: ["safetensors"],
+          obfuscation_rules: "radiant-v1",
+        },
+      },
+      labels: ["tuberculosis"],
+      allowed_gpus: ["T4"],
+      submission_fee: { amount_tao: "0.01", recipient: "5A" },
+      submission_fee_history: [
+        { amount_tao: "0.01", recipient: "5A", effective_from_block: 0 },
+      ],
+      visibility: { mode: "public_after_reveal", reveal_delay_s: 172800 },
+      created_at: "2026-12-01T00:00:00+00:00",
+      updated_at: "2026-12-01T00:00:00+00:00",
+    });
+    expect(camp.manifest.limits.eval_timeout_min_s).toBe(300);
+    expect(camp.manifest.gates.obfuscation_rules).toBe("radiant-v1");
+  });
+
+  it("parses paginated rounds, score progress, submissions, and weights", () => {
+    const rounds = parseRoundsPage(
+      {
+        campaign_id: "testnet-cxr-01",
+        total: 5,
+        limit: 10,
+        offset: 0,
+        round_size: 10,
+        round_max_size: 15,
+        queued_challengers: 4,
+        rounds: [],
+      },
+      { campaign_id: "testnet-cxr-01", limit: 10, offset: 0 }
+    );
+    expect(rounds.total).toBe(5);
+    expect(rounds.queued_challengers).toBe(4);
+
+    const progress = parseScoreProgress(
+      {
+        campaign_id: "testnet-cxr-01",
+        points: [
+          {
+            round_id: 12,
+            round_ordinal: 3,
+            status: "completed",
+            leader_score: 0.88,
+            entries: [],
+          },
+        ],
+      },
+      "testnet-cxr-01"
+    );
+    expect(progress.points[0].leader_score).toBe(0.88);
+
+    const lookup = parseSubmissionLookup({
+      sha256: "sha256:" + "a".repeat(64),
+      submissions: [
+        {
+          submission_id: 42,
+          campaign_id: "testnet-cxr-01",
+          hotkey: "5GZ9",
+          state: "scored",
+          commit_block: 100,
+          events: [{ state: "pending", at: "2026-12-01T00:00:00+00:00" }],
+          round_entries: [],
+        },
+      ],
+      rejections: [],
+    });
+    expect(lookup.submissions[0].submission_id).toBe(42);
+
+    const weights = parseWeightSet({
+      weight_set_id: 1,
+      block_number: 8600000,
+      burn_uid: 0,
+      weights: { "0": 0.9, "7": 0.1 },
+      breakdown: [
+        { campaign_id: "testnet-cxr-01", status: "active", emission_share: 0.1 },
+      ],
+      set_on_chain: true,
+      tx_hash: "8600001-1",
+      created_at: "2026-12-08T00:00:00+00:00",
+    });
+    expect(weights.weights["7"]).toBe(0.1);
+  });
+});
+
+describe("routes and submissions view", () => {
+  it("validates route params and constructs canonical URLs", () => {
+    const hash = "sha256:" + "a".repeat(64);
+    expect(isSubmissionHash(hash)).toBe(true);
+    expect(decodeSubmissionHash(encodeURIComponent(hash))).toBe(hash);
+    expect(parseRoundOrdinal("3")).toBe(3);
+    expect(parseRoundOrdinal("0")).toBeNull();
+    expect(parseEntryId("201")).toBe(201);
+    expect(parseEntryId("-1")).toBeNull();
+    expect(roundAuditHref("testnet-cxr-01", 3)).toBe(
+      "/dashboard/campaigns/testnet-cxr-01/rounds/3/audit"
+    );
+    expect(campaignListHref("testnet-cxr-01", { tab: "leaders" })).toBe(
+      "/dashboard/campaigns/testnet-cxr-01?tab=leaders"
+    );
+  });
+
+  it("filters and sorts submissions cleanly", () => {
+    const view = buildSubmissionsView(
+      [
+        {
+          submission_id: 1,
+          hotkey: "5AAA",
+          sha256: "sha256:" + "a".repeat(64),
+          code_sha256: "sha256:" + "b".repeat(64),
+          state: "scored",
+          gpu: "T4",
+          commit_block: 100,
+          reason_code: null,
+          revealed: true,
+          latest_round_id: 1,
+          latest_score: 0.75,
+          latest_quality: 0.7,
+          created_at: "2026-12-01T00:00:00+00:00",
+          updated_at: "2026-12-01T01:00:00+00:00",
+        },
+        {
+          submission_id: 2,
+          hotkey: "5BBB",
+          sha256: "sha256:" + "c".repeat(64),
+          code_sha256: "sha256:" + "d".repeat(64),
+          state: "scored",
+          gpu: "L40S",
+          commit_block: 105,
+          reason_code: null,
+          revealed: false,
+          latest_round_id: 1,
+          latest_score: 0.9,
+          latest_quality: 0.88,
+          created_at: "2026-12-01T02:00:00+00:00",
+          updated_at: "2026-12-01T03:00:00+00:00",
+        },
+      ],
+      { page: 1, size: 10, sort: "score_desc", outcome: "scored", search: "" }
+    );
+    expect(view.total).toBe(2);
+    expect(view.rows[0].submission_id).toBe(2);
+  });
+});

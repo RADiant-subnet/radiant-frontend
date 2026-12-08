@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0f1013;
+  --foreground: #ece8df;
+  --secondary: #a8a396;
+  --muted: #9a958a;
+  --border: rgba(236, 232, 223, 0.1);
+  --border-strong: rgba(236, 232, 223, 0.18);
+  --accent: #3b78ff;
+  --accent-dim: rgba(59, 120, 255, 0.14);
+  --rust: #c47a4a;
+
+  --sans-stack: var(--font-dashboard-sans), system-ui, "Helvetica Neue", sans-serif;
+  --mono-stack: var(--font-dashboard-mono), ui-monospace, "SF Mono", monospace;
+  --serif-stack: var(--font-dashboard-serif), "Times New Roman", serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-dim: var(--accent-dim);
+  --color-rust: var(--rust);
+  --font-sans: var(--sans-stack);
+  --font-mono: var(--mono-stack);
+  --font-serif: var(--serif-stack);
+
+  --text-caption: 12px;
+  --text-body: 14px;
+  --text-body-lg: 16px;
+  --text-title: 19px;
+  --text-display-section: clamp(1.85rem, 3.4vw, 2.6rem);
+
+  --tracking-caps: 0.16em;
+  --leading-display: 1.06;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent-dim);
+  color: var(--foreground);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: padding-box;
+}
+
+.dashboard-shell {
+  font-family: var(--sans-stack);
+  font-optical-sizing: auto;
+}
+
+.dashboard-shell .tracking-caps {
+  font-weight: 500;
+}
+
+.display-serif {
+  font-family: var(--serif-stack);
+  font-weight: 400;
+  font-optical-sizing: auto;
+  letter-spacing: -0.03em;
+}
+
+.bg-blueprint {
+  background-image:
+    linear-gradient(to right, rgba(236, 232, 223, 0.026) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(236, 232, 223, 0.026) 1px, transparent 1px),
+    linear-gradient(to right, rgba(236, 232, 223, 0.016) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(236, 232, 223, 0.016) 1px, transparent 1px);
+  background-size:
+    96px 96px,
+    96px 96px,
+    24px 24px,
+    24px 24px;
+}
