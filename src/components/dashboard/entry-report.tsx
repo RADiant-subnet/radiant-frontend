@@ -1,10 +1,5 @@
 import { Activity, Clock, Cpu, DollarSign, Layers, Target } from "lucide-react";
-import {
-  Panel,
-  PanelRow,
-  StatStrip,
-  StatTile,
-} from "@/components/dashboard/panel";
+import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
 import {
   formatPercent,
   formatScore,
@@ -21,9 +16,10 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
     >
       <StatTile
         icon={Target}
+        tone="gold"
         label="Final Score"
         value={
-          <span className="tabular-nums">
+          <span className="tabular-nums text-gold">
             {report.final_score !== null
               ? formatScore(report.final_score)
               : "—"}
@@ -31,12 +27,13 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
         }
         hint={
           report.reason_code
-            ? `reason: ${report.reason_code}`
-            : `failed items: ${report.failed_items}`
+            ? `Reason: ${report.reason_code}`
+            : `Failed items: ${report.failed_items}`
         }
       />
       <StatTile
         icon={Activity}
+        tone="accent"
         label="Quality (Q)"
         value={
           <span className="tabular-nums">
@@ -49,6 +46,7 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
       />
       <StatTile
         icon={Clock}
+        tone="emerald"
         label="Speed (S)"
         value={
           <span className="tabular-nums">
@@ -59,12 +57,13 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
         }
         hint={
           report.sandbox_wall_s !== null
-            ? `wall ${formatSeconds(report.sandbox_wall_s)}`
+            ? `Wall ${formatSeconds(report.sandbox_wall_s)}`
             : "—"
         }
       />
       <StatTile
         icon={DollarSign}
+        tone="neutral"
         label="Cost (C)"
         value={
           <span className="tabular-nums">
@@ -72,7 +71,7 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
           </span>
         }
         hint={
-          report.cost_usd !== null ? `est. ${formatUsd(report.cost_usd)}` : "—"
+          report.cost_usd !== null ? `Est. ${formatUsd(report.cost_usd)}` : "—"
         }
       />
     </StatStrip>
@@ -90,61 +89,64 @@ export function EntryQualityBreakdown({
   return (
     <Panel
       icon={Target}
+      tone="accent"
       title="Two-Factor Quality Breakdown (AUROC + Chance-Adjusted F-Beta)"
-      bodyClassName="grid gap-px bg-border sm:grid-cols-2 [&>*]:min-w-0"
+      bodyClassName="grid gap-4 p-5 sm:grid-cols-2 [&>*]:min-w-0"
     >
-      <div className="bg-background">
-        <PanelRow
-          label={`AUROC (${qb.auroc.weight !== null ? formatPercent(qb.auroc.weight, 0) : "80%"} weight)`}
-        >
-          <div className="space-y-1 tabular-nums text-secondary">
-            <p>
-              Mean raw AUROC:{" "}
-              <span className="text-foreground">
-                {qb.auroc.mean_raw !== null
-                  ? formatScore(qb.auroc.mean_raw)
-                  : "—"}
-              </span>
-            </p>
-            <p>
-              Curved quality score:{" "}
-              <span className="text-accent">
-                {qb.auroc.quality_score !== null
-                  ? formatScore(qb.auroc.quality_score)
-                  : "—"}
-              </span>
-            </p>
-          </div>
-        </PanelRow>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 p-4">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          AUROC (
+          {qb.auroc.weight !== null ? formatPercent(qb.auroc.weight, 0) : "80%"}{" "}
+          weight)
+        </p>
+        <div className="mt-3 space-y-1.5 font-mono text-body-sm tabular-nums text-secondary">
+          <p className="flex items-center justify-between gap-2">
+            <span>Mean raw AUROC</span>
+            <span className="font-semibold text-foreground">
+              {qb.auroc.mean_raw !== null
+                ? formatScore(qb.auroc.mean_raw)
+                : "—"}
+            </span>
+          </p>
+          <p className="flex items-center justify-between gap-2">
+            <span>Curved quality score</span>
+            <span className="font-semibold text-accent">
+              {qb.auroc.quality_score !== null
+                ? formatScore(qb.auroc.quality_score)
+                : "—"}
+            </span>
+          </p>
+        </div>
       </div>
 
-      <div className="bg-background">
-        <PanelRow
-          label={`F${qb.fbeta.beta ?? 2}-Beta @ ${qb.fbeta.threshold ?? 0.5} (${qb.fbeta.weight !== null ? formatPercent(qb.fbeta.weight, 0) : "20%"} weight)`}
-        >
-          <div className="space-y-1 tabular-nums text-secondary">
-            <p>
-              Mean raw / chance-adjusted:{" "}
-              <span className="text-foreground">
-                {qb.fbeta.mean_raw !== null
-                  ? formatScore(qb.fbeta.mean_raw)
-                  : "—"}{" "}
-                /{" "}
-                {qb.fbeta.mean_adjusted !== null
-                  ? formatScore(qb.fbeta.mean_adjusted)
-                  : "—"}
-              </span>
-            </p>
-            <p>
-              Curved quality score:{" "}
-              <span className="text-accent">
-                {qb.fbeta.quality_score !== null
-                  ? formatScore(qb.fbeta.quality_score)
-                  : "—"}
-              </span>
-            </p>
-          </div>
-        </PanelRow>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 p-4">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          F{qb.fbeta.beta ?? 2}-Beta @ {qb.fbeta.threshold ?? 0.5} (
+          {qb.fbeta.weight !== null ? formatPercent(qb.fbeta.weight, 0) : "20%"}{" "}
+          weight)
+        </p>
+        <div className="mt-3 space-y-1.5 font-mono text-body-sm tabular-nums text-secondary">
+          <p className="flex items-center justify-between gap-2">
+            <span>Mean raw / adjusted</span>
+            <span className="font-semibold text-foreground">
+              {qb.fbeta.mean_raw !== null
+                ? formatScore(qb.fbeta.mean_raw)
+                : "—"}{" "}
+              /{" "}
+              {qb.fbeta.mean_adjusted !== null
+                ? formatScore(qb.fbeta.mean_adjusted)
+                : "—"}
+            </span>
+          </p>
+          <p className="flex items-center justify-between gap-2">
+            <span>Curved quality score</span>
+            <span className="font-semibold text-accent">
+              {qb.fbeta.quality_score !== null
+                ? formatScore(qb.fbeta.quality_score)
+                : "—"}
+            </span>
+          </p>
+        </div>
       </div>
     </Panel>
   );
@@ -156,61 +158,67 @@ export function EntryPerLabelTable({ report }: { report: RoundEntryReport }) {
   return (
     <Panel
       icon={Layers}
+      tone="emerald"
       title="Per-Label Diagnostic Metrics"
       meta={`${entries.length} label${entries.length === 1 ? "" : "s"}`}
       bodyClassName=""
     >
       {entries.length === 0 ? (
-        <p className="px-4 py-10 text-center font-mono text-body text-muted">
+        <p className="px-5 py-10 text-center text-body text-muted">
           No per-label metrics recorded for this entry.
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left font-mono text-body">
+          <table className="w-full border-collapse text-left text-body-sm">
             <thead>
-              <tr className="border-b border-border text-caption uppercase tracking-caps text-muted">
-                <th className="px-4 py-3 font-medium">Label</th>
-                <th className="px-4 py-3 font-medium">Pos / Neg</th>
-                <th className="px-4 py-3 font-medium">AUROC</th>
-                <th className="px-4 py-3 font-medium">q(AUROC)</th>
-                <th className="px-4 py-3 font-medium">F-Beta</th>
-                <th className="px-4 py-3 font-medium">Adj. F-Beta</th>
-                <th className="px-4 py-3 font-medium">q(F-Beta)</th>
-                <th className="px-4 py-3 font-medium">Label Q</th>
+              <tr className="border-b border-border bg-surface-subtle/50 text-label font-semibold tracking-label text-muted uppercase">
+                <th className="px-5 py-3">Pathology</th>
+                <th className="px-5 py-3">Pos / Neg</th>
+                <th className="px-5 py-3">AUROC</th>
+                <th className="px-5 py-3">q(AUROC)</th>
+                <th className="px-5 py-3">F-Beta</th>
+                <th className="px-5 py-3">Adj. F-Beta</th>
+                <th className="px-5 py-3">q(F-Beta)</th>
+                <th className="px-5 py-3">Label Q</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border font-mono">
               {entries.map(([label, m]) => (
-                <tr key={label} className={m.included ? "" : "opacity-60"}>
-                  <td className="px-4 py-3 whitespace-nowrap text-foreground">
+                <tr
+                  key={label}
+                  className={`transition-colors hover:bg-surface-elevated/45 ${
+                    m.included ? "" : "opacity-60"
+                  }`}
+                >
+                  <td className="px-5 py-3.5 font-sans font-medium whitespace-nowrap text-foreground capitalize">
                     {label}
                     {!m.included ? (
-                      <span className="ml-2 text-caption text-rust">
+                      <span className="ml-2 text-label text-rust">
                         ({m.reason ?? "excluded"})
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                  <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.positives} / {m.negatives}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                  <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.auroc !== undefined ? formatScore(m.auroc) : "—"}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                  <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.q_auroc !== undefined ? formatScore(m.q_auroc) : "—"}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                  <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.fbeta !== undefined ? formatScore(m.fbeta) : "—"}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                  <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.adjusted_fbeta !== undefined
                       ? formatScore(m.adjusted_fbeta)
                       : "—"}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                  <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.q_fbeta !== undefined ? formatScore(m.q_fbeta) : "—"}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums font-medium text-accent">
+                  <td className="px-5 py-3.5 font-semibold whitespace-nowrap tabular-nums text-accent">
                     {m.q !== undefined ? formatScore(m.q) : "—"}
                   </td>
                 </tr>
@@ -227,42 +235,47 @@ export function EntryExecutionPanel({ report }: { report: RoundEntryReport }) {
   return (
     <Panel
       icon={Cpu}
+      tone="neutral"
       title="Sandbox Timing & Hardware"
-      bodyClassName="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0"
+      bodyClassName="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0"
     >
-      <div className="bg-background">
-        <PanelRow label="GPU Requested / Observed">
-          <span className="text-secondary">
-            {report.gpu_requested} / {report.gpu_observed ?? "—"}
-          </span>
-        </PanelRow>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          GPU Requested / Observed
+        </p>
+        <p className="mt-1.5 font-mono text-body-sm text-secondary">
+          {report.gpu_requested} / {report.gpu_observed ?? "—"}
+        </p>
       </div>
-      <div className="bg-background">
-        <PanelRow label="Model Load (Host)">
-          <span className="tabular-nums text-secondary">
-            {report.host_load_s !== null
-              ? formatSeconds(report.host_load_s)
-              : "—"}
-          </span>
-        </PanelRow>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          Model Load (Host)
+        </p>
+        <p className="mt-1.5 font-mono text-body-sm tabular-nums text-secondary">
+          {report.host_load_s !== null
+            ? formatSeconds(report.host_load_s)
+            : "—"}
+        </p>
       </div>
-      <div className="bg-background">
-        <PanelRow label="Inference Eval (Host)">
-          <span className="tabular-nums text-secondary">
-            {report.host_eval_s !== null
-              ? formatSeconds(report.host_eval_s)
-              : "—"}
-          </span>
-        </PanelRow>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          Inference Eval (Host)
+        </p>
+        <p className="mt-1.5 font-mono text-body-sm tabular-nums text-secondary">
+          {report.host_eval_s !== null
+            ? formatSeconds(report.host_eval_s)
+            : "—"}
+        </p>
       </div>
-      <div className="bg-background">
-        <PanelRow label="External Sandbox Wall">
-          <span className="tabular-nums text-foreground">
-            {report.sandbox_wall_s !== null
-              ? formatSeconds(report.sandbox_wall_s)
-              : "—"}
-          </span>
-        </PanelRow>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          External Sandbox Wall
+        </p>
+        <p className="mt-1.5 font-mono text-body-sm font-semibold tabular-nums text-foreground">
+          {report.sandbox_wall_s !== null
+            ? formatSeconds(report.sandbox_wall_s)
+            : "—"}
+        </p>
       </div>
     </Panel>
   );

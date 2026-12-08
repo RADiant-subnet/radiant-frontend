@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 
 const monoLinkVariants = cva(
-  "font-mono text-body uppercase tracking-caps transition-colors hover:text-foreground",
+  "font-sans text-body-sm font-medium transition-colors hover:text-foreground",
   {
     variants: {
       tone: {

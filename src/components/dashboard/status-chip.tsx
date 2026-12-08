@@ -7,27 +7,43 @@ import type {
 import { getSubmissionStateMeta } from "@/lib/api/types";
 
 const TONE_CLASS: Record<StateTone, string> = {
-  neutral: "border-border text-muted",
-  progress: "border-accent/40 text-accent",
-  success: "border-accent/50 bg-accent/15 text-foreground",
-  danger: "border-rust/50 text-rust",
-  warn: "border-rust/40 bg-rust/10 text-rust",
+  neutral: "border-border-strong bg-surface-elevated/60 text-secondary",
+  progress: "border-accent/35 bg-accent-dim text-accent",
+  success: "border-emerald/35 bg-emerald-dim text-emerald",
+  danger: "border-rust/35 bg-rust-dim text-rust",
+  warn: "border-gold/35 bg-gold-dim text-gold",
+};
+
+const DOT_CLASS: Record<StateTone, string> = {
+  neutral: "bg-muted",
+  progress: "bg-accent",
+  success: "bg-emerald",
+  danger: "bg-rust",
+  warn: "bg-gold",
 };
 
 function Chip({
   tone,
   label,
   title,
+  pulse = false,
 }: {
   tone: StateTone;
   label: string;
   title?: string;
+  pulse?: boolean;
 }) {
   return (
     <span
       title={title}
-      className={`inline-flex shrink-0 border px-2 py-0.5 font-mono text-caption uppercase tracking-caps ${TONE_CLASS[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-label font-semibold tracking-badge capitalize ${TONE_CLASS[tone]}`}
     >
+      <span
+        className={`size-1.5 shrink-0 rounded-full ${DOT_CLASS[tone]} ${
+          pulse ? "motion-safe:animate-pulse" : ""
+        }`}
+        aria-hidden
+      />
       {label}
     </span>
   );
@@ -36,11 +52,11 @@ function Chip({
 export function CampaignStatusChip({ status }: { status: CampaignStatus }) {
   const tone: StateTone =
     status === "open"
-      ? "progress"
+      ? "success"
       : status === "closed" || status === "archived"
         ? "neutral"
         : "warn";
-  return <Chip tone={tone} label={status} />;
+  return <Chip tone={tone} label={status} pulse={status === "open"} />;
 }
 
 export function RoundStatusChip({ status }: { status: RoundStatus }) {
@@ -52,7 +68,13 @@ export function RoundStatusChip({ status }: { status: RoundStatus }) {
         : status === "void"
           ? "danger"
           : "neutral";
-  return <Chip tone={tone} label={status.replaceAll("_", " ")} />;
+  return (
+    <Chip
+      tone={tone}
+      label={status.replaceAll("_", " ")}
+      pulse={status === "running"}
+    />
+  );
 }
 
 export function EntryStatusChip({ status }: { status: EntryStatus }) {
@@ -66,12 +88,25 @@ export function EntryStatusChip({ status }: { status: EntryStatus }) {
           : status === "infra_failed"
             ? "warn"
             : "neutral";
-  return <Chip tone={tone} label={status.replaceAll("_", " ")} />;
+  return (
+    <Chip
+      tone={tone}
+      label={status.replaceAll("_", " ")}
+      pulse={status === "running"}
+    />
+  );
 }
 
 export function PipelineChip({ state }: { state: string }) {
   const meta = getSubmissionStateMeta(state);
-  return <Chip tone={meta.tone} label={meta.label} title={meta.description} />;
+  return (
+    <Chip
+      tone={meta.tone}
+      label={meta.label}
+      title={meta.description}
+      pulse={meta.tone === "progress"}
+    />
+  );
 }
 
 export function EmissionStatusChip({ status }: { status: string }) {

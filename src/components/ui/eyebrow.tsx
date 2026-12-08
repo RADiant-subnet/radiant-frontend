@@ -2,11 +2,11 @@ import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 
-const eyebrowVariants = cva("font-mono uppercase tracking-caps", {
+const eyebrowVariants = cva("font-sans font-semibold uppercase tracking-caps", {
   variants: {
     size: {
-      body: "text-body",
-      caption: "text-caption",
+      body: "text-caption",
+      caption: "text-label",
     },
     tone: {
       muted: "text-muted",

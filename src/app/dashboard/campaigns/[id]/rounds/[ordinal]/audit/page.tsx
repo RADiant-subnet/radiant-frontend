@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ShieldCheck } from "lucide-react";
 import { AuditExplorer } from "@/components/dashboard/audit-explorer";
 import { BackLink } from "@/components/dashboard/back-link";
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
@@ -88,24 +89,29 @@ export default async function RoundAuditPage({ params }: PageProps) {
   if (ordinal === null) notFound();
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-start gap-4">
+    <div className="space-y-7">
+      <div className="space-y-4">
         <BackLink href={roundHref(campaignId, ordinal)} label="Back to round" />
-        <header>
-          <h1 className="font-mono text-display-section font-medium leading-display tracking-tight text-foreground">
+        <header className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald/30 bg-emerald-dim px-3 py-1 text-label font-semibold tracking-caps text-emerald uppercase">
+            <ShieldCheck className="size-3.5" aria-hidden />
+            In-Browser Verification
+          </div>
+          <h1 className="text-display-section font-bold leading-display tracking-display text-foreground">
             Round {ordinal} Audit Explorer
           </h1>
-          <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-secondary">
-            Client-side verification of settled round evidence (opaque IDs,
-            binary ground-truth labels, and 3-decimal rounded predictions). No
-            medical images, filenames, or clinical findings ever enter the API.
+          <p className="max-w-[64ch] text-body leading-relaxed text-secondary">
+            Deterministic client-side verification of settled round evidence
+            (opaque IDs, binary ground-truth labels, and 3-decimal rounded
+            predictions). No medical images, filenames, or clinical findings
+            ever enter the API.
           </p>
         </header>
       </div>
 
       <Suspense
         fallback={
-          <div className="h-96 animate-pulse border border-border bg-border/10" />
+          <div className="h-96 animate-pulse rounded-2xl border border-border bg-surface/50" />
         }
       >
         <AuditSections campaignId={campaignId} ordinal={ordinal} />

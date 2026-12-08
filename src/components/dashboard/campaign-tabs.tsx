@@ -39,8 +39,8 @@ export function CampaignTabs({
   counts?: Partial<Record<CampaignTab, number | null>>;
 }) {
   return (
-    <nav aria-label="Campaign sections" className="border-b border-border">
-      <ul className="-mb-px flex min-w-0 gap-px overflow-x-auto">
+    <nav aria-label="Campaign sections" className="overflow-x-auto pb-1">
+      <ul className="inline-flex min-w-0 items-center gap-1 rounded-xl border border-border bg-surface-subtle/90 p-1">
         {CAMPAIGN_TABS.map((tab) => {
           const { label, icon: Icon, hint } = TAB_META[tab];
           const isActive = tab === active;
@@ -53,25 +53,29 @@ export function CampaignTabs({
                 aria-current={isActive ? "page" : undefined}
                 title={hint}
                 scroll={false}
-                className={`group flex h-11 items-center gap-2 border-b-2 px-4 font-mono text-caption uppercase tracking-caps transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+                className={`group inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-body-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   isActive
-                    ? "border-accent bg-accent-dim text-foreground"
-                    : "border-transparent text-muted hover:border-border-strong hover:bg-border/20 hover:text-foreground"
+                    ? "bg-surface-elevated text-foreground shadow-xs ring-1 ring-border-strong"
+                    : "text-muted hover:bg-surface/60 hover:text-foreground"
                 }`}
               >
                 <Icon
                   className={`size-3.5 shrink-0 ${
                     isActive
-                      ? "text-accent"
+                      ? tab === "leaders"
+                        ? "text-gold"
+                        : "text-accent"
                       : "text-muted group-hover:text-secondary"
                   }`}
                   aria-hidden
                 />
-                {label}
+                <span>{label}</span>
                 {typeof count === "number" ? (
                   <span
-                    className={`tabular-nums ${
-                      isActive ? "text-secondary" : "text-muted"
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-label leading-none tabular-nums ${
+                      isActive
+                        ? "bg-accent-dim text-accent"
+                        : "bg-surface text-muted"
                     }`}
                   >
                     {count}
