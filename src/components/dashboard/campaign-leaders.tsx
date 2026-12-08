@@ -8,15 +8,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { CopyableMono } from "@/components/dashboard/copyable-mono";
-import {
-  Panel,
-  PanelRow,
-  StatStrip,
-  StatTile,
-} from "@/components/dashboard/panel";
+import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
 import { ScoreProgressChart } from "@/components/dashboard/score-progress-chart";
 import { EmptyState } from "@/components/ui/empty-state";
-import { monoLinkClassName } from "@/components/ui/mono-link";
 import { huggingFaceTreeHref } from "@/lib/api/artifacts";
 import {
   formatScore,
@@ -38,6 +32,25 @@ import type {
   NetworkName,
   ScoreProgressSeries,
 } from "@/lib/api/types";
+
+function DetailCell({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+      <p className="text-label font-semibold tracking-label text-muted uppercase">
+        {label}
+      </p>
+      <div className="mt-1.5 font-mono text-body-sm text-foreground">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function CampaignLeaders({
   campaign,
@@ -84,13 +97,15 @@ export function CampaignLeaders({
       <StatStrip label="Leader summary" className="grid-cols-2 lg:grid-cols-4">
         <StatTile
           icon={Crown}
-          label="Crown holder"
+          tone="gold"
+          label="Crown Holder"
           value={
             leader ? (
               <CopyableMono
                 value={leader.hotkey}
                 display={truncateMiddle(leader.hotkey, 8, 6)}
                 href={minerExplorerHref(leader.hotkey, network, netuid)}
+                className="text-subhead"
               />
             ) : (
               "Vacant"
@@ -100,14 +115,15 @@ export function CampaignLeaders({
             leader
               ? leader.is_seed_leader
                 ? "Seed baseline (emissions burned)"
-                : `won at block ${leader.won_at_block.toLocaleString("en-US")}`
-              : "no active holder"
+                : `Won at block ${leader.won_at_block.toLocaleString("en-US")}`
+              : "No active holder"
           }
         />
 
         <StatTile
           icon={TrendingUp}
-          label="Current score"
+          tone="accent"
+          label="Current Score"
           value={
             <span className="tabular-nums">
               {leader?.score != null ? formatScore(leader.score) : "—"}
@@ -115,31 +131,33 @@ export function CampaignLeaders({
           }
           hint={
             leader?.quality != null
-              ? `quality Q = ${formatScore(leader.quality)}`
+              ? `Quality Q = ${formatScore(leader.quality)}`
               : campaign.manifest.scoring_rule.metric
           }
         />
 
         <StatTile
           icon={Trophy}
-          label="Best score"
+          tone="emerald"
+          label="Best Score"
           value={
             <span className="tabular-nums">
               {best !== null ? formatScore(best) : "—"}
             </span>
           }
           hint={
-            bestRound ? `round ${bestRound.round_ordinal}` : "no scored rounds"
+            bestRound ? `Round ${bestRound.round_ordinal}` : "No scored rounds"
           }
         />
 
         <StatTile
           icon={Repeat2}
-          label="Scored rounds"
+          tone="neutral"
+          label="Scored Rounds"
           value={<span className="tabular-nums">{scoredPoints.length}</span>}
           hint={
             points.length === 0
-              ? "no rounds"
+              ? "No rounds"
               : `of ${points.length} total${
                   latest ? ` · latest R${latest.round_ordinal}` : ""
                 }`
@@ -149,16 +167,17 @@ export function CampaignLeaders({
 
       <Panel
         icon={TrendingUp}
+        tone="accent"
         title="Score Progress"
         meta={points.length > 0 ? `${points.length} rounds` : undefined}
         bodyClassName=""
       >
         {points.length === 0 ? (
-          <p className="px-4 py-10 text-center text-body-lg text-muted">
+          <p className="px-5 py-10 text-center text-body text-muted">
             No rounds recorded yet.
           </p>
         ) : (
-          <div className="px-4 py-5 sm:px-5">
+          <div className="px-5 py-5">
             <ScoreProgressChart
               points={points}
               scoringLabel={campaign.manifest.scoring_rule.metric}
@@ -170,140 +189,130 @@ export function CampaignLeaders({
       {leader ? (
         <Panel
           icon={Crown}
+          tone="gold"
           title={
             leader.is_seed_leader
               ? "Active Crown · Seed Baseline (Emissions Burned)"
               : "Active Crown Holder"
           }
-          bodyClassName="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
+          bodyClassName="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
         >
-          <div className="bg-background">
-            <PanelRow label="Miner Hotkey">
-              <CopyableMono
-                value={leader.hotkey}
-                display={truncateMiddle(leader.hotkey, 12, 8)}
-                href={minerExplorerHref(leader.hotkey, network, netuid)}
-              />
-            </PanelRow>
-          </div>
-          <div className="bg-background">
-            <PanelRow label="Solution">
-              {leader.sha256 ? (
-                <Link
-                  href={submissionHref(campaign.campaign_id, leader.sha256)}
-                  className={monoLinkClassName(
-                    { tone: "accent" },
-                    "normal-case tracking-normal underline-offset-4 hover:underline"
-                  )}
-                >
-                  {truncateHash(leader.sha256)}
-                </Link>
-              ) : (
-                `#${leader.submission_id}`
-              )}
-            </PanelRow>
-          </div>
-          <div className="bg-background">
-            <PanelRow label="Won At Block">
-              <CopyableMono
-                value={String(leader.won_at_block)}
-                display={leader.won_at_block.toLocaleString("en-US")}
-                href={blockExplorerHref(leader.won_at_block, network)}
-              />
-            </PanelRow>
-          </div>
-          <div className="bg-background">
-            <PanelRow label="Score / Quality">
-              <span className="tabular-nums text-secondary">
-                {leader.score != null ? formatScore(leader.score) : "—"} /{" "}
+          <DetailCell label="Miner Hotkey">
+            <CopyableMono
+              value={leader.hotkey}
+              display={truncateMiddle(leader.hotkey, 12, 8)}
+              href={minerExplorerHref(leader.hotkey, network, netuid)}
+            />
+          </DetailCell>
+          <DetailCell label="Solution">
+            {leader.sha256 ? (
+              <Link
+                href={submissionHref(campaign.campaign_id, leader.sha256)}
+                className="font-mono text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent"
+              >
+                {truncateHash(leader.sha256)}
+              </Link>
+            ) : (
+              `#${leader.submission_id}`
+            )}
+          </DetailCell>
+          <DetailCell label="Won At Block">
+            <CopyableMono
+              value={String(leader.won_at_block)}
+              display={leader.won_at_block.toLocaleString("en-US")}
+              href={blockExplorerHref(leader.won_at_block, network)}
+            />
+          </DetailCell>
+          <DetailCell label="Score / Quality">
+            <span className="tabular-nums text-foreground">
+              {leader.score != null ? formatScore(leader.score) : "—"}{" "}
+              <span className="text-muted">/</span>{" "}
+              <span className="text-accent">
                 {leader.quality != null ? formatScore(leader.quality) : "—"}
               </span>
-            </PanelRow>
-          </div>
-          <div className="bg-background">
-            <PanelRow label="Reveal Status">
-              {leader.revealed ? (
-                <span className="text-accent">
-                  Revealed{" "}
-                  {leader.revealed_at ? formatUtc(leader.revealed_at) : ""}
-                </span>
-              ) : (
-                <span className="text-muted">Private until reveal delay</span>
-              )}
-            </PanelRow>
-          </div>
-          <div className="bg-background">
-            <PanelRow label="Hugging Face Pin">
-              {hfHref && leader.pin_repo ? (
-                <a
-                  href={hfHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-accent underline decoration-border underline-offset-4 hover:text-foreground"
-                >
-                  {truncateMiddle(leader.pin_repo, 18, 10)}
-                  <ExternalLink className="size-3.5 shrink-0" aria-hidden />
-                </a>
-              ) : (
-                <span className="text-muted">Withheld until revealed</span>
-              )}
-            </PanelRow>
-          </div>
+            </span>
+          </DetailCell>
+          <DetailCell label="Reveal Status">
+            {leader.revealed ? (
+              <span className="text-emerald">
+                Revealed{" "}
+                {leader.revealed_at ? formatUtc(leader.revealed_at) : ""}
+              </span>
+            ) : (
+              <span className="text-muted">Private until reveal delay</span>
+            )}
+          </DetailCell>
+          <DetailCell label="Hugging Face Pin">
+            {hfHref && leader.pin_repo ? (
+              <a
+                href={hfHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
+              >
+                {truncateMiddle(leader.pin_repo, 18, 10)}
+                <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+              </a>
+            ) : (
+              <span className="text-muted">Withheld until revealed</span>
+            )}
+          </DetailCell>
         </Panel>
       ) : null}
 
       {history.history.length > 0 ? (
         <Panel
           icon={History}
+          tone="neutral"
           title="Crown History"
           meta={`${history.history.length} event${history.history.length === 1 ? "" : "s"}`}
           bodyClassName=""
         >
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left font-mono text-body">
+            <table className="w-full border-collapse text-left text-body-sm">
               <thead>
-                <tr className="border-b border-border text-caption uppercase tracking-caps text-muted">
-                  <th className="px-4 py-3 font-medium">Event</th>
-                  <th className="px-4 py-3 font-medium">Round</th>
-                  <th className="px-4 py-3 font-medium">Hotkey</th>
-                  <th className="px-4 py-3 font-medium">Score</th>
-                  <th className="px-4 py-3 font-medium">Quality</th>
-                  <th className="px-4 py-3 font-medium">Won Block</th>
-                  <th className="px-4 py-3 font-medium">Time (UTC)</th>
+                <tr className="border-b border-border bg-surface-subtle/50 text-label font-semibold tracking-label text-muted uppercase">
+                  <th className="px-5 py-3">Event</th>
+                  <th className="px-5 py-3">Round</th>
+                  <th className="px-5 py-3">Hotkey</th>
+                  <th className="px-5 py-3">Score</th>
+                  <th className="px-5 py-3">Quality</th>
+                  <th className="px-5 py-3">Won Block</th>
+                  <th className="px-5 py-3">Time (UTC)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border font-mono">
                 {history.history.map((item) => (
                   <tr
                     key={item.id}
-                    className="transition-colors hover:bg-accent-dim/20"
+                    className="transition-colors hover:bg-surface-elevated/45"
                   >
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <span
-                        className={
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-sans text-label font-semibold capitalize ${
                           item.event === "overtaken"
-                            ? "text-gold"
+                            ? "border-gold/30 bg-gold-dim text-gold"
                             : item.event === "vacated"
-                              ? "text-rust"
-                              : "text-secondary"
-                        }
+                              ? "border-rust/30 bg-rust-dim text-rust"
+                              : "border-border-strong bg-surface-elevated/60 text-secondary"
+                        }`}
                       >
                         {item.event}
                       </span>
                       {item.is_seed_leader ? (
-                        <span className="ml-2 text-caption text-muted">
+                        <span className="ml-2 font-sans text-label text-muted">
                           (seed)
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       {item.round_ordinal != null ? (
                         <Link
                           href={roundHref(
                             campaign.campaign_id,
                             item.round_ordinal
                           )}
-                          className="text-foreground underline decoration-border underline-offset-4 hover:text-accent"
+                          className="text-foreground underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
                         >
                           Round {item.round_ordinal}
                         </Link>
@@ -313,7 +322,7 @@ export function CampaignLeaders({
                         "—"
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-secondary">
+                    <td className="px-5 py-3.5 whitespace-nowrap text-secondary">
                       {item.hotkey ? (
                         item.sha256 ? (
                           <Link
@@ -321,7 +330,7 @@ export function CampaignLeaders({
                               campaign.campaign_id,
                               item.sha256
                             )}
-                            className="underline decoration-border underline-offset-4 hover:text-foreground"
+                            className="underline decoration-border-strong underline-offset-4 transition-colors hover:text-foreground"
                           >
                             {truncateMiddle(item.hotkey, 8, 6)}
                           </Link>
@@ -332,16 +341,16 @@ export function CampaignLeaders({
                         "—"
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap tabular-nums text-foreground">
+                    <td className="px-5 py-3.5 font-semibold whitespace-nowrap tabular-nums text-foreground">
                       {item.score != null ? formatScore(item.score) : "—"}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap tabular-nums text-secondary">
+                    <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                       {item.quality != null ? formatScore(item.quality) : "—"}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap tabular-nums text-muted">
+                    <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-muted">
                       {item.won_at_block.toLocaleString("en-US")}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-muted">
+                    <td className="px-5 py-3.5 whitespace-nowrap text-muted">
                       {formatUtcShort(item.created_at)}
                     </td>
                   </tr>

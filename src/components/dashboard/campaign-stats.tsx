@@ -32,32 +32,33 @@ export function CampaignStats({
     campaign.visibility.mode === "public_after_reveal" &&
     campaign.visibility.fast_reveal_delay_s != null &&
     campaign.visibility.fast_reveal_quality_threshold != null
-      ? `fast reveal ${formatDuration(campaign.visibility.fast_reveal_delay_s * 1000)} if Q < ${campaign.visibility.fast_reveal_quality_threshold}`
+      ? `Fast reveal ${formatDuration(campaign.visibility.fast_reveal_delay_s * 1000)} if Q < ${campaign.visibility.fast_reveal_quality_threshold}`
       : campaign.visibility.mode.replaceAll("_", " ");
 
   return (
     <StatStrip label="Campaign summary" className="grid-cols-2 lg:grid-cols-4">
       <StatTile
         icon={Repeat2}
-        label="Next round queue"
+        tone="accent"
+        label="Next Round Queue"
         value={
           <span className="tabular-nums">
             {queued} / {roundSize}
           </span>
         }
-        hint={`max ${maxSize} · wait ${formatDuration(
+        hint={`Max ${maxSize} · wait ${formatDuration(
           campaign.manifest.rounds.round_max_wait_s * 1000
         )}`}
       >
         <div
-          className="mt-2.5 h-1.5 w-full bg-border"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
           role="progressbar"
           aria-valuenow={queued}
           aria-valuemin={0}
           aria-valuemax={roundSize}
         >
           <div
-            className="h-full bg-accent transition-all"
+            className="h-full rounded-full bg-linear-to-r from-accent to-emerald transition-all"
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -65,6 +66,7 @@ export function CampaignStats({
 
       <StatTile
         icon={Layers}
+        tone="emerald"
         label="Submissions"
         value={
           <span className="tabular-nums">
@@ -74,13 +76,14 @@ export function CampaignStats({
         hint={
           rounds !== null
             ? `${rounds.total} round${rounds.total === 1 ? "" : "s"} recorded`
-            : "loading rounds"
+            : "Loading rounds"
         }
       />
 
       <StatTile
         icon={Coins}
-        label="Emission & fee"
+        tone="gold"
+        label="Emission & Fee"
         value={
           <span className="tabular-nums">
             {formatPercent(campaign.manifest.emission_rule.start_weight, 1)}{" "}
@@ -88,12 +91,13 @@ export function CampaignStats({
             {formatPercent(campaign.manifest.emission_rule.floor_weight, 1)}
           </span>
         }
-        hint={`fee ${campaign.submission_fee.amount_tao} ${feeCurrency} · decay ${campaign.manifest.emission_rule.decay_blocks.toLocaleString("en-US")} blocks`}
+        hint={`Fee ${campaign.submission_fee.amount_tao} ${feeCurrency} · decay ${campaign.manifest.emission_rule.decay_blocks.toLocaleString("en-US")} blocks`}
       />
 
       <StatTile
         icon={Eye}
-        label="Reveal policy"
+        tone="neutral"
+        label="Reveal Policy"
         value={revealDelay}
         hint={fastHint}
       />

@@ -40,59 +40,60 @@ export function RoundsTable({
   return (
     <Panel
       icon={Repeat2}
+      tone="accent"
       title="Evaluation Rounds"
       meta={`${data.total} total`}
       bodyClassName=""
     >
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left font-mono text-body">
+        <table className="w-full border-collapse text-left text-body-sm">
           <thead>
-            <tr className="border-b border-border text-caption uppercase tracking-caps text-muted">
-              <th className="px-4 py-3 font-medium">Round</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Seed Block</th>
-              <th className="px-4 py-3 font-medium">Entries</th>
-              <th className="px-4 py-3 font-medium">Leader Q</th>
-              <th className="px-4 py-3 font-medium">Outcome</th>
-              <th className="px-4 py-3 font-medium">Settled (UTC)</th>
-              <th className="px-4 py-3 text-right font-medium">Audit</th>
+            <tr className="border-b border-border bg-surface-subtle/50 text-label font-semibold tracking-label text-muted uppercase">
+              <th className="px-5 py-3">Round</th>
+              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">Seed Block</th>
+              <th className="px-5 py-3">Entries</th>
+              <th className="px-5 py-3">Leader Q</th>
+              <th className="px-5 py-3">Outcome</th>
+              <th className="px-5 py-3">Settled (UTC)</th>
+              <th className="px-5 py-3 text-right">Audit</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-border font-mono">
             {data.rounds.map((round) => (
               <tr
                 key={round.round_id}
-                className="transition-colors hover:bg-accent-dim/25"
+                className="transition-colors hover:bg-surface-elevated/45"
               >
-                <td className="px-4 py-3.5 whitespace-nowrap">
+                <td className="px-5 py-3.5 whitespace-nowrap">
                   <Link
                     href={roundHref(campaignId, round.round_ordinal)}
-                    className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-accent"
+                    className="font-sans font-semibold text-foreground underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
                   >
                     Round {round.round_ordinal}
                   </Link>
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap">
+                <td className="px-5 py-3.5 whitespace-nowrap">
                   <RoundStatusChip status={round.status} />
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap tabular-nums text-secondary">
+                <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                   {round.seed_block.toLocaleString("en-US")}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap tabular-nums text-secondary">
+                <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                   {round.entry_count}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap tabular-nums text-foreground">
+                <td className="px-5 py-3.5 font-semibold whitespace-nowrap tabular-nums text-foreground">
                   {round.leader_quality !== null
                     ? formatScore(round.leader_quality)
                     : "—"}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap text-secondary">
+                <td className="px-5 py-3.5 font-sans whitespace-nowrap text-secondary">
                   {round.status === "void" ? (
                     <span className="text-rust">
                       {round.void_reason ?? "void"}
                     </span>
                   ) : round.overtaken ? (
-                    <span className="inline-flex items-center gap-1.5 text-gold">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-gold">
                       <Crown className="size-3.5" aria-hidden />
                       Overtaken
                     </span>
@@ -102,18 +103,18 @@ export function RoundsTable({
                     "In progress"
                   )}
                 </td>
-                <td className="px-4 py-3.5 whitespace-nowrap text-muted">
+                <td className="px-5 py-3.5 whitespace-nowrap text-muted">
                   {round.settled_at
                     ? formatUtcShort(round.settled_at)
                     : round.started_at
                       ? `started ${formatUtcShort(round.started_at)}`
                       : "—"}
                 </td>
-                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                <td className="px-5 py-3.5 text-right whitespace-nowrap">
                   {round.status === "completed" ? (
                     <Link
                       href={roundAuditHref(campaignId, round.round_ordinal)}
-                      className="inline-flex items-center gap-1 text-caption uppercase tracking-caps text-accent hover:underline"
+                      className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-dim px-2.5 py-1 font-sans text-caption font-medium text-accent transition-colors hover:border-accent hover:text-foreground"
                     >
                       Evidence
                       <ArrowUpRight className="size-3.5" aria-hidden />

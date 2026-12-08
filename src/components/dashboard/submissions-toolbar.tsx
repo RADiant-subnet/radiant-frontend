@@ -57,10 +57,10 @@ export function SubmissionsToolbar({
   const hasFilters = outcome !== ALL_OUTCOMES || Boolean(search);
 
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface-subtle/40 px-5 py-3.5">
       <form
         onSubmit={onSubmit}
-        className="flex min-w-0 flex-1 items-center gap-2 border border-border bg-background px-3 py-1.5 focus-within:border-accent"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-surface-subtle px-3 py-2 transition-colors focus-within:border-accent"
       >
         <Search className="size-3.5 shrink-0 text-muted" aria-hidden />
         <input
@@ -69,7 +69,7 @@ export function SubmissionsToolbar({
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Filter by hotkey, sha256, GPU, or reason…"
           aria-label="Search submissions"
-          className="w-full min-w-36 bg-transparent font-mono text-body text-foreground outline-none placeholder:text-muted"
+          className="w-full min-w-36 bg-transparent text-body-sm text-foreground outline-none placeholder:text-muted"
         />
         {draft ? (
           <button
@@ -79,19 +79,19 @@ export function SubmissionsToolbar({
               pushNext({ search: "" });
             }}
             aria-label="Clear search"
-            className="text-muted hover:text-foreground"
+            className="rounded p-0.5 text-muted hover:bg-surface-elevated hover:text-foreground"
           >
             <X className="size-3.5" aria-hidden />
           </button>
         ) : null}
       </form>
 
-      <label className="flex items-center gap-2 font-mono text-caption uppercase tracking-caps text-muted">
+      <label className="flex items-center gap-2 text-caption font-medium text-muted">
         State
         <select
           value={outcome}
           onChange={(e) => pushNext({ outcome: e.target.value })}
-          className="border border-border bg-background px-2.5 py-1.5 font-mono text-body text-foreground outline-none focus:border-accent"
+          className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body-sm text-foreground outline-none focus:border-accent"
         >
           {OUTCOME_FILTERS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -101,12 +101,12 @@ export function SubmissionsToolbar({
         </select>
       </label>
 
-      <label className="flex items-center gap-2 font-mono text-caption uppercase tracking-caps text-muted">
+      <label className="flex items-center gap-2 text-caption font-medium text-muted">
         Sort
         <select
           value={sort}
           onChange={(e) => pushNext({ sort: e.target.value as SubmissionSort })}
-          className="border border-border bg-background px-2.5 py-1.5 font-mono text-body text-foreground outline-none focus:border-accent"
+          className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body-sm text-foreground outline-none focus:border-accent"
         >
           <option value="newest">Newest</option>
           <option value="score_desc">Highest score</option>
@@ -115,14 +115,14 @@ export function SubmissionsToolbar({
         </select>
       </label>
 
-      <label className="flex items-center gap-2 font-mono text-caption uppercase tracking-caps text-muted">
+      <label className="flex items-center gap-2 text-caption font-medium text-muted">
         Rows
         <select
           value={size}
           onChange={(e) =>
             pushNext({ size: Number(e.target.value) as PageSize })
           }
-          className="border border-border bg-background px-2 py-1.5 font-mono text-body text-foreground outline-none focus:border-accent"
+          className="rounded-xl border border-border bg-surface-subtle px-2.5 py-2 font-mono text-body-sm text-foreground outline-none focus:border-accent"
         >
           {PAGE_SIZES.map((n) => (
             <option key={n} value={n}>
@@ -139,7 +139,7 @@ export function SubmissionsToolbar({
             setDraft("");
             router.push(resetHref, { scroll: false });
           }}
-          className="border border-border px-2.5 py-1.5 font-mono text-caption uppercase tracking-caps text-muted hover:border-border-strong hover:text-foreground"
+          className="rounded-xl border border-border bg-surface px-3 py-2 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
         >
           Reset
         </button>

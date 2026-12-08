@@ -21,11 +21,11 @@ import {
 type StepStatus = "done" | "current" | "halted" | "pending";
 
 function markerClassName(status: StepStatus, failed: boolean): string {
-  if (status === "done") return failed ? "bg-border-strong" : "bg-accent";
+  if (status === "done") return failed ? "bg-muted" : "bg-emerald";
   if (status === "current") {
-    return "bg-accent ring-2 ring-accent/30 motion-safe:animate-pulse";
+    return "bg-accent ring-4 ring-accent/25 motion-safe:animate-pulse";
   }
-  return "border border-border-strong bg-background";
+  return "border border-border-strong bg-surface-subtle";
 }
 
 export function PipelineTimeline({
@@ -87,21 +87,24 @@ export function PipelineTimeline({
   return (
     <Panel
       icon={Workflow}
+      tone={failed ? "rust" : "accent"}
       title="Gate & Round Pipeline"
       meta={`${doneCount}/${allStates.length} stages`}
     >
       {reasonCode || reasonDetail ? (
-        <div className="bg-rust/5 px-4 py-4">
+        <div className="bg-rust-dim/55 px-5 py-4">
           <Eyebrow size="caption" tone="rust">
             {infraFailed
               ? "Infrastructure Failure (Retryable)"
               : "Gate Failure"}
           </Eyebrow>
           {reasonCode ? (
-            <p className="mt-2 font-mono text-body text-rust">{reasonCode}</p>
+            <p className="mt-2 font-mono text-body-sm font-medium text-rust">
+              {reasonCode}
+            </p>
           ) : null}
           {reasonDetail ? (
-            <pre className="mt-2 max-h-48 overflow-auto border border-rust/30 bg-background px-3 py-2 font-mono text-caption leading-relaxed text-secondary">
+            <pre className="mt-2 max-h-48 overflow-auto rounded-xl border border-rust/30 bg-surface-subtle px-3.5 py-2.5 font-mono text-caption leading-relaxed text-secondary">
               {reasonDetail}
             </pre>
           ) : null}
@@ -122,8 +125,8 @@ export function PipelineTimeline({
         const active = steps.some((s) => s.status === "current");
 
         return (
-          <div key={phase.id} className="px-4 py-4">
-            <div className="mb-3 flex items-baseline justify-between gap-4">
+          <div key={phase.id} className="px-5 py-4">
+            <div className="mb-3.5 flex items-center justify-between gap-4">
               <Eyebrow
                 size="caption"
                 tone={
@@ -136,7 +139,7 @@ export function PipelineTimeline({
               >
                 {phase.label}
               </Eyebrow>
-              <span className="font-mono text-caption text-muted tabular-nums">
+              <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 font-mono text-label text-muted tabular-nums">
                 {done}/{steps.length}
               </span>
             </div>
@@ -146,27 +149,31 @@ export function PipelineTimeline({
                 const meta = getSubmissionStateMeta(step.state);
                 const isLast = index === steps.length - 1;
                 return (
-                  <li key={step.state} className="relative flex gap-3">
-                    <div className="relative flex w-2 flex-none justify-center">
+                  <li key={step.state} className="relative flex gap-3.5">
+                    <div className="relative flex w-2.5 flex-none justify-center">
                       {isLast ? null : (
                         <span
                           aria-hidden
-                          className="absolute bottom-0 top-2.5 w-px bg-border-strong"
+                          className={`absolute bottom-0 top-3 w-px ${
+                            step.status === "done"
+                              ? "bg-emerald/40"
+                              : "bg-border"
+                          }`}
                         />
                       )}
                       <span
                         aria-hidden
-                        className={`mt-2 size-2 flex-none ${markerClassName(step.status, failed)}`}
+                        className={`mt-1.5 size-2.5 flex-none rounded-full ${markerClassName(step.status, failed)}`}
                       />
                     </div>
                     <div
                       className={`flex min-w-0 flex-1 items-baseline justify-between gap-4 ${
-                        isLast ? "" : "pb-3"
+                        isLast ? "" : "pb-3.5"
                       }`}
                     >
                       <div className="min-w-0">
                         <p
-                          className={`text-body ${
+                          className={`text-body-sm font-medium ${
                             step.status === "done"
                               ? "text-foreground"
                               : step.status === "current"
@@ -176,7 +183,7 @@ export function PipelineTimeline({
                         >
                           {meta.label}
                           {step.status === "current" ? (
-                            <span className="ml-2 font-mono text-caption uppercase tracking-caps text-accent">
+                            <span className="ml-2 rounded-full border border-accent/30 bg-accent-dim px-2 py-0.5 text-micro font-semibold text-accent uppercase">
                               in progress
                             </span>
                           ) : null}
@@ -187,7 +194,7 @@ export function PipelineTimeline({
                           </p>
                         ) : null}
                       </div>
-                      <span className="flex shrink-0 items-baseline gap-2 font-mono text-caption tabular-nums">
+                      <span className="flex shrink-0 items-baseline gap-2 font-mono text-label tabular-nums">
                         {step.event ? (
                           <time
                             dateTime={step.event.at}
@@ -213,7 +220,7 @@ export function PipelineTimeline({
       })}
 
       {offPath.length > 0 ? (
-        <div className="px-4 py-4">
+        <div className="px-5 py-4">
           <Eyebrow size="caption" tone="secondary" className="mb-3">
             Additional Events
           </Eyebrow>
@@ -223,14 +230,14 @@ export function PipelineTimeline({
               return (
                 <li
                   key={`${ev.state}-${ev.at}-${idx}`}
-                  className="flex items-baseline justify-between gap-4 font-mono text-body"
+                  className="flex items-baseline justify-between gap-4 text-body-sm"
                 >
                   <span
                     className={
                       meta.tone === "danger" || meta.tone === "warn"
-                        ? "text-rust"
+                        ? "font-medium text-rust"
                         : meta.tone === "success"
-                          ? "text-accent"
+                          ? "font-medium text-emerald"
                           : "text-secondary"
                     }
                   >
@@ -238,7 +245,7 @@ export function PipelineTimeline({
                   </span>
                   <time
                     dateTime={ev.at}
-                    className="text-caption text-muted tabular-nums"
+                    className="font-mono text-caption text-muted tabular-nums"
                   >
                     {formatUtc(ev.at)}
                   </time>

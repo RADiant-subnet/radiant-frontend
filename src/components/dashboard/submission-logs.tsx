@@ -87,10 +87,11 @@ export function SubmissionLogs({
   return (
     <Panel
       icon={Terminal}
+      tone="neutral"
       title="Build & Qualification Logs"
       meta={
         live ? (
-          <span className="inline-flex items-center gap-1.5 font-mono text-caption text-accent not-italic">
+          <span className="inline-flex items-center gap-1.5 text-accent">
             <RefreshCw className="size-3 animate-spin" aria-hidden />
             Live
           </span>
@@ -101,19 +102,19 @@ export function SubmissionLogs({
       bodyClassName=""
     >
       {loading ? (
-        <p className="px-4 py-8 font-mono text-body text-muted">
+        <p className="px-5 py-8 text-body-sm text-muted">
           Loading build and qualification logs…
         </p>
       ) : data?.error ? (
-        <p className="px-4 py-8 font-mono text-body text-rust">{data.error}</p>
+        <p className="px-5 py-8 text-body-sm text-rust">{data.error}</p>
       ) : logs.length === 0 ? (
-        <p className="px-4 py-8 font-mono text-body text-muted">
+        <p className="px-5 py-8 text-body-sm text-muted">
           No build or qualification logs recorded yet. Round evaluation sandbox
           output is never stored or exposed to protect clinical evaluation data.
         </p>
       ) : (
         <div>
-          <div className="flex border-b border-border px-4">
+          <div className="flex gap-1.5 border-b border-border bg-surface-subtle/40 px-5 py-2.5">
             {logs.map((item) => {
               const selected = item.kind === current?.kind;
               return (
@@ -121,10 +122,10 @@ export function SubmissionLogs({
                   key={`${item.submission_id}-${item.kind}`}
                   type="button"
                   onClick={() => setActiveKind(item.kind)}
-                  className={`-mb-px border-b-2 px-4 py-2.5 font-mono text-caption uppercase tracking-caps transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-caption font-medium capitalize transition-colors ${
                     selected
-                      ? "border-accent text-foreground"
-                      : "border-transparent text-muted hover:text-secondary"
+                      ? "bg-surface-elevated text-foreground ring-1 ring-border-strong"
+                      : "text-muted hover:text-foreground"
                   }`}
                 >
                   {item.kind}
@@ -132,7 +133,7 @@ export function SubmissionLogs({
               );
             })}
           </div>
-          <pre className="max-h-96 overflow-auto bg-background px-4 py-4 font-mono text-caption leading-relaxed whitespace-pre-wrap text-secondary">
+          <pre className="max-h-96 overflow-auto bg-surface-subtle px-5 py-4 font-mono text-caption leading-relaxed whitespace-pre-wrap text-secondary">
             {current?.body || "(empty log)"}
           </pre>
         </div>

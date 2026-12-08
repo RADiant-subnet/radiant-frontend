@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Cpu } from "lucide-react";
 import { BackLink } from "@/components/dashboard/back-link";
 import { CampaignLeaders } from "@/components/dashboard/campaign-leaders";
 import { CampaignMetadata } from "@/components/dashboard/campaign-spec";
@@ -95,14 +96,12 @@ async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <div className="space-y-8">
+      <div className="space-y-6">
         <LivePoll enabled />
-        <div className="flex items-start gap-4">
-          <BackLink href="/dashboard" label="All campaigns" />
-          <h1 className="font-mono text-display-section text-foreground">
-            {id}
-          </h1>
-        </div>
+        <BackLink href="/dashboard" label="All campaigns" />
+        <h1 className="font-mono text-display-section font-semibold text-foreground">
+          {id}
+        </h1>
         <SectionUnavailable
           message={
             isUnavailable(error)
@@ -244,24 +243,42 @@ async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <LivePoll enabled={live} />
 
-      <div className="flex items-start gap-4">
+      <div className="space-y-4">
         <BackLink href="/dashboard" label="All campaigns" />
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="display-serif text-display-section leading-display text-foreground">
-              {campaign.title}
-            </h1>
+
+        <header className="radiant-card rounded-2xl border border-border p-6">
+          <div className="flex flex-wrap items-center gap-2.5">
             <CampaignStatusChip status={campaign.status} />
+            <span className="rounded-full border border-border bg-surface-subtle/80 px-2.5 py-0.5">
+              <CopyableMono
+                value={campaign.campaign_id}
+                className="text-caption"
+              />
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle/80 px-2.5 py-0.5 font-mono text-caption text-secondary">
+              <Cpu className="size-3 text-muted" aria-hidden />
+              {campaign.allowed_gpus.join(" · ")}
+            </span>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-body text-secondary">
-            <CopyableMono value={campaign.campaign_id} />
-            <span className="text-muted">·</span>
-            <span>{campaign.allowed_gpus.join(" / ")}</span>
+
+          <h1 className="mt-3 text-display-section font-bold leading-display tracking-display text-foreground">
+            {campaign.title}
+          </h1>
+
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            {campaign.labels.map((label) => (
+              <span
+                key={label}
+                className="inline-flex items-center rounded-full border border-accent/25 bg-accent-dim/75 px-2.5 py-0.5 text-caption font-medium text-accent capitalize"
+              >
+                {label}
+              </span>
+            ))}
           </div>
-        </div>
+        </header>
       </div>
 
       <CampaignStats
@@ -271,7 +288,7 @@ async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
         feeCurrency={feeCurrency}
       />
 
-      <div className="space-y-6">
+      <div className="space-y-5">
         <CampaignTabs
           active={query.tab}
           hrefFor={(tab) => campaignListHref(id, { ...query, tab })}
@@ -306,10 +323,15 @@ export default async function CampaignPage({
     <LivePollHost intervalMs={ROUND_POLL_INTERVAL_MS}>
       <Suspense
         fallback={
-          <div className="space-y-8" aria-busy="true">
-            <div className="h-10 w-80 animate-pulse bg-border/40" />
-            <div className="h-28 animate-pulse border border-border bg-border/10" />
-            <div className="h-72 animate-pulse border border-border bg-border/10" />
+          <div className="space-y-6" aria-busy="true">
+            <div className="h-32 animate-pulse rounded-2xl border border-border bg-surface/60" />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+              <div className="h-28 animate-pulse rounded-2xl border border-border bg-surface/50" />
+            </div>
+            <div className="h-72 animate-pulse rounded-2xl border border-border bg-surface/50" />
           </div>
         }
       >

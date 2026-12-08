@@ -1,15 +1,23 @@
 import {
   Archive,
+  ArrowRight,
+  Blocks,
   CalendarClock,
-  ChevronRight,
   CircleDot,
   Coins,
   Cpu,
+  Flame,
   Hash,
+  Stethoscope,
 } from "lucide-react";
 import Link from "next/link";
-import { Panel, type DashboardIcon } from "@/components/dashboard/panel";
+import {
+  StatStrip,
+  StatTile,
+  type DashboardIcon,
+} from "@/components/dashboard/panel";
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
+import { CampaignStatusChip } from "@/components/dashboard/status-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCampaigns, getInfo, getWeights } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
@@ -29,83 +37,174 @@ function byNewest(a: Campaign, b: Campaign): number {
 const GROUPS: {
   status: CampaignStatus;
   title: string;
+  subtitle: string;
   icon: DashboardIcon;
 }[] = [
-  { status: "open", title: "Open", icon: CircleDot },
-  { status: "draft", title: "Upcoming", icon: CalendarClock },
-  { status: "closed", title: "Closed", icon: Archive },
-  { status: "archived", title: "Archived", icon: Archive },
+  {
+    status: "open",
+    title: "Active Campaigns",
+    subtitle: "Accepting on-chain submissions and scheduled evaluation rounds",
+    icon: CircleDot,
+  },
+  {
+    status: "draft",
+    title: "Upcoming",
+    subtitle: "Configured campaigns awaiting activation block",
+    icon: CalendarClock,
+  },
+  {
+    status: "closed",
+    title: "Closed",
+    subtitle: "Completed campaigns retained for public audit and downloads",
+    icon: Archive,
+  },
+  {
+    status: "archived",
+    title: "Archived",
+    subtitle: "Historical campaign records",
+    icon: Archive,
+  },
 ];
 
-function CampaignRow({
+function CampaignCard({
   campaign,
   feeCurrency,
   emissionShare,
+  featured,
 }: {
   campaign: Campaign;
   feeCurrency: string;
   emissionShare: number | null;
+  featured: boolean;
 }) {
-  return (
-    <div className="group relative px-5 py-5 transition-colors hover:bg-accent-dim/30 focus-within:bg-accent-dim/30">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="min-w-0 text-title font-medium tracking-tight wrap-break-word text-foreground">
-            <Link
-              href={campaignHref(campaign.campaign_id)}
-              className="outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
-            >
-              {campaign.title}
-            </Link>
-          </p>
+  const { scoring_rule: rule, rounds, emission_rule } = campaign.manifest;
+  const maxEmission = emission_rule.start_weight;
+  const activeBarPct =
+    emissionShare !== null
+      ? Math.min(100, Math.max(4, emissionShare * 100))
+      : Math.min(100, Math.max(4, maxEmission * 100));
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+  return (
+    <article
+      className={`radiant-card group relative overflow-hidden rounded-2xl border border-border transition-all duration-200 hover:border-accent/45 hover:shadow-[0_16px_40px_-18px_rgba(60,164,242,0.28)] focus-within:border-accent/60 ${
+        featured ? "lg:col-span-2" : ""
+      }`}
+    >
+      {campaign.status === "open" ? (
+        <div
+          className="h-0.5 w-full bg-linear-to-r from-accent via-gold/75 to-transparent"
+          aria-hidden
+        />
+      ) : null}
+
+      <div className="p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <CampaignStatusChip status={campaign.status} />
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle/80 px-2.5 py-0.5 font-mono text-label text-muted">
+                <Hash className="size-3 text-muted" aria-hidden />
+                {campaign.campaign_id}
+              </span>
+            </div>
+
+            <h3 className="text-title font-semibold leading-snug tracking-heading wrap-break-word text-foreground transition-colors group-hover:text-white">
+              <Link
+                href={campaignHref(campaign.campaign_id)}
+                className="outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+              >
+                {campaign.title}
+              </Link>
+            </h3>
+          </div>
+
+          <div className="shrink-0 rounded-xl border border-gold/25 bg-gold-dim/70 px-3.5 py-2 text-right">
+            <p className="text-micro font-semibold tracking-caps text-gold/85 uppercase">
+              {emissionShare !== null ? "Live Emission" : "Max Emission"}
+            </p>
+            <p className="mt-0.5 font-mono text-card-title font-semibold text-gold tabular-nums">
+              {emissionShare !== null
+                ? formatPercent(emissionShare, 2)
+                : formatPercent(maxEmission, 1)}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <p className="text-label font-semibold tracking-label text-muted uppercase">
+            Target Clinical Pathologies ({campaign.labels.length})
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {campaign.labels.map((label) => (
               <span
                 key={label}
-                className="inline-flex items-center border border-accent/40 bg-accent-dim px-2 py-0.5 font-mono text-caption text-accent"
+                className="inline-flex items-center rounded-full border border-accent/25 bg-accent-dim/75 px-2.5 py-0.5 text-caption font-medium text-accent capitalize"
               >
                 {label}
               </span>
             ))}
           </div>
+        </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-body text-secondary">
-            <span className="inline-flex items-center gap-1.5">
-              <Hash className="size-3.5 shrink-0 text-muted" aria-hidden />
-              {campaign.campaign_id}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Cpu className="size-3.5 shrink-0 text-muted" aria-hidden />
+        <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface-subtle/65 p-3.5 sm:grid-cols-4">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-label font-medium text-muted">
+              <Cpu className="size-3 shrink-0 text-accent/80" aria-hidden />
+              Allowed GPUs
+            </p>
+            <p className="mt-1 truncate font-mono text-body-sm font-medium text-foreground">
               {campaign.allowed_gpus.join(" · ") || "—"}
-            </span>
-            <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <Coins className="size-3.5 shrink-0 text-muted" aria-hidden />
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-label font-medium text-muted">
+              <Coins className="size-3 shrink-0 text-gold/80" aria-hidden />
+              Submission Fee
+            </p>
+            <p className="mt-1 font-mono text-body-sm font-medium text-foreground tabular-nums">
               {campaign.submission_fee.amount_tao} {feeCurrency}
-            </span>
-            {emissionShare !== null ? (
-              <span className="text-muted tabular-nums">
-                emission{" "}
-                <span className="text-gold">
-                  {formatPercent(emissionShare, 2)}
-                </span>
-              </span>
-            ) : (
-              <span className="text-muted tabular-nums">
-                max{" "}
-                {formatPercent(campaign.manifest.emission_rule.start_weight, 1)}{" "}
-                emission
-              </span>
-            )}
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-label font-medium text-muted">Round Sample</p>
+            <p className="mt-1 font-mono text-body-sm font-medium text-foreground tabular-nums">
+              {rounds.round_sample_size} studies
+            </p>
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-label font-medium text-muted">Objective</p>
+            <p className="mt-1 font-mono text-body-sm font-medium text-secondary tabular-nums">
+              Q {formatPercent(rule.weights.quality, 0)} · S{" "}
+              {formatPercent(rule.weights.speed, 0)} · C{" "}
+              {formatPercent(rule.weights.cost, 0)}
+            </p>
           </div>
         </div>
 
-        <ChevronRight
-          className="mt-1 size-4 shrink-0 text-muted transition-colors group-hover:text-foreground"
-          aria-hidden
-        />
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-elevated">
+              <div
+                className="h-full rounded-full bg-linear-to-r from-accent to-gold"
+                style={{ width: `${activeBarPct}%` }}
+              />
+            </div>
+            <span className="truncate text-caption text-muted">
+              Decay {formatPercent(emission_rule.start_weight, 1)} →{" "}
+              {formatPercent(emission_rule.floor_weight, 1)}
+            </span>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-body-sm font-semibold text-accent transition-transform duration-200 group-hover:translate-x-0.5">
+            Inspect campaign
+            <ArrowRight className="size-4" aria-hidden />
+          </span>
+        </div>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -147,7 +246,7 @@ export async function CampaignList() {
     return (
       <EmptyState
         tone="accent"
-        title="No campaigns"
+        title="No campaigns yet"
         message="There are no active campaigns to display yet. When a campaign opens, it will appear here with its target labels, allowed GPUs, and emission share."
       />
     );
@@ -160,34 +259,117 @@ export async function CampaignList() {
     }
   }
 
+  const openCount = campaigns.filter((c) => c.status === "open").length;
+  const uniqueLabels = new Set(campaigns.flatMap((c) => c.labels));
+  const burnWeight = weights
+    ? (weights.weights[String(weights.burn_uid)] ?? 0)
+    : null;
+  const activeMinerWeight =
+    burnWeight !== null ? Math.max(0, 1 - burnWeight) : null;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
+      <StatStrip label="Subnet overview" className="grid-cols-2 lg:grid-cols-4">
+        <StatTile
+          icon={CircleDot}
+          tone="emerald"
+          label="Open Campaigns"
+          value={<span className="tabular-nums">{openCount}</span>}
+          hint={`${campaigns.length} total campaign${campaigns.length === 1 ? "" : "s"} tracked`}
+        />
+        <StatTile
+          icon={Stethoscope}
+          tone="accent"
+          label="Clinical Pathologies"
+          value={<span className="tabular-nums">{uniqueLabels.size}</span>}
+          hint="chest X-ray diagnostic targets"
+        />
+        <StatTile
+          icon={Coins}
+          tone="gold"
+          label="Active Emissions"
+          value={
+            <span className="text-gold tabular-nums">
+              {activeMinerWeight !== null
+                ? formatPercent(activeMinerWeight, 2)
+                : "—"}
+            </span>
+          }
+          hint={
+            burnWeight !== null
+              ? `${formatPercent(burnWeight, 2)} burn residual`
+              : "awaiting weight set"
+          }
+        />
+        <StatTile
+          icon={weights ? Blocks : Flame}
+          tone="neutral"
+          label="Latest Weight Block"
+          value={
+            <span className="tabular-nums">
+              {weights ? weights.block_number.toLocaleString("en-US") : "—"}
+            </span>
+          }
+          hint={
+            weights
+              ? weights.set_on_chain
+                ? `weight set #${weights.weight_set_id} on-chain`
+                : `weight set #${weights.weight_set_id} pending`
+              : "no weights computed yet"
+          }
+        />
+      </StatStrip>
+
       {GROUPS.map((group) => {
         const rows = campaigns
           .filter((campaign) => campaign.status === group.status)
           .sort(byNewest);
         if (rows.length === 0) return null;
 
+        const Icon = group.icon;
+
         return (
-          <Panel
+          <section
             key={group.status}
-            icon={group.icon}
-            title={group.title}
-            meta={`${rows.length} campaign${rows.length === 1 ? "" : "s"}`}
+            aria-label={group.title}
+            className="space-y-4"
           >
-            {rows.map((campaign) => (
-              <CampaignRow
-                key={campaign.campaign_id}
-                campaign={campaign}
-                feeCurrency={feeCurrency}
-                emissionShare={
-                  shareByCampaign.has(campaign.campaign_id)
-                    ? (shareByCampaign.get(campaign.campaign_id) ?? null)
-                    : null
-                }
-              />
-            ))}
-          </Panel>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5">
+                  <Icon
+                    className={`size-4 ${
+                      group.status === "open" ? "text-emerald" : "text-muted"
+                    }`}
+                    aria-hidden
+                  />
+                  <h2 className="text-card-title font-semibold tracking-heading text-foreground">
+                    {group.title}
+                  </h2>
+                  <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-label text-muted tabular-nums">
+                    {rows.length}
+                  </span>
+                </div>
+                <p className="text-body-sm text-muted">{group.subtitle}</p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-2">
+              {rows.map((campaign) => (
+                <CampaignCard
+                  key={campaign.campaign_id}
+                  campaign={campaign}
+                  feeCurrency={feeCurrency}
+                  featured={rows.length === 1}
+                  emissionShare={
+                    shareByCampaign.has(campaign.campaign_id)
+                      ? (shareByCampaign.get(campaign.campaign_id) ?? null)
+                      : null
+                  }
+                />
+              ))}
+            </div>
+          </section>
         );
       })}
     </div>

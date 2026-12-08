@@ -10,14 +10,8 @@ import {
 import Link from "next/link";
 import { CopyableMono } from "@/components/dashboard/copyable-mono";
 import { LiveElapsed } from "@/components/dashboard/live-elapsed";
-import {
-  Panel,
-  PanelRow,
-  StatStrip,
-  StatTile,
-} from "@/components/dashboard/panel";
+import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
 import { RoundStatusChip } from "@/components/dashboard/status-chip";
-import { monoLinkClassName } from "@/components/ui/mono-link";
 import {
   elapsedBetween,
   formatDuration,
@@ -27,6 +21,25 @@ import {
 import { blockExplorerHref, campaignHref, roundAuditHref } from "@/lib/routes";
 import type { Campaign, NetworkName, RoundDetail } from "@/lib/api/types";
 
+function MetaCell({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+      <p className="text-label font-semibold tracking-label text-muted uppercase">
+        {label}
+      </p>
+      <div className="mt-1.5 font-mono text-body-sm text-foreground">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function RoundTitle({
   round,
   campaign,
@@ -35,38 +48,40 @@ export function RoundTitle({
   campaign: Campaign | null;
 }) {
   return (
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="font-mono text-display-section font-medium leading-display tracking-tight text-foreground">
-          Round {round.round_ordinal}
-        </h1>
-        <RoundStatusChip status={round.status} />
-        {round.status === "completed" ? (
-          <Link
-            href={roundAuditHref(round.campaign_id, round.round_ordinal)}
-            className="inline-flex items-center gap-1 border border-accent/40 bg-accent-dim px-2.5 py-1 font-mono text-caption uppercase tracking-caps text-accent transition-colors hover:border-accent hover:text-foreground"
-          >
-            Audit Explorer
-            <ArrowUpRight className="size-3.5" aria-hidden />
-          </Link>
-        ) : null}
-      </div>
+    <header className="radiant-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border p-6">
+      <div className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <RoundStatusChip status={round.status} />
+          <span className="font-mono text-caption text-muted">
+            Seed block {round.seed_block.toLocaleString("en-US")}
+          </span>
+        </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-body text-secondary">
-        <span>
+        <h1 className="text-display-section font-bold leading-display tracking-display text-foreground">
+          Evaluation Round {round.round_ordinal}
+        </h1>
+
+        <p className="text-body-sm text-secondary">
           Campaign:{" "}
           <Link
             href={campaignHref(round.campaign_id)}
-            className={monoLinkClassName(
-              { tone: "accent" },
-              "normal-case tracking-normal underline-offset-4 hover:underline"
-            )}
+            className="font-medium text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent"
           >
             {campaign?.title ?? round.campaign_id}
           </Link>
-        </span>
+        </p>
       </div>
-    </div>
+
+      {round.status === "completed" ? (
+        <Link
+          href={roundAuditHref(round.campaign_id, round.round_ordinal)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-accent/40 bg-accent-dim px-4 py-2.5 text-body-sm font-semibold text-accent transition-all hover:border-accent hover:bg-accent/20 hover:text-foreground"
+        >
+          Open Audit Explorer
+          <ArrowUpRight className="size-4" aria-hidden />
+        </Link>
+      ) : null}
+    </header>
   );
 }
 
@@ -74,16 +89,16 @@ export function RoundVoidNotice({ round }: { round: RoundDetail }) {
   return (
     <section
       aria-label="Void round notice"
-      className="border border-rust/40 bg-rust/10 px-4 py-4"
+      className="rounded-2xl border border-rust/35 bg-rust-dim/70 px-5 py-4"
     >
-      <div className="flex items-center gap-2 font-mono text-caption uppercase tracking-caps text-rust">
-        <ShieldAlert className="size-3.5" aria-hidden />
+      <div className="flex items-center gap-2 text-caption font-semibold tracking-label text-rust uppercase">
+        <ShieldAlert className="size-4" aria-hidden />
         Round Voided
       </div>
-      <p className="mt-2 font-mono text-body text-foreground">
+      <p className="mt-2 font-mono text-body-sm text-foreground">
         Reason: {round.void_reason ?? "unspecified"}
       </p>
-      <p className="mt-1.5 text-body leading-relaxed text-secondary">
+      <p className="mt-1.5 text-body-sm leading-relaxed text-secondary">
         Void rounds do not alter crown ownership, do not start reveal clocks,
         and never publish audit evidence. Queued challengers are returned to the
         queue automatically.
@@ -113,46 +128,66 @@ export function RoundStats({
     <StatStrip label="Round summary" className="grid-cols-2 lg:grid-cols-4">
       <StatTile
         icon={Crown}
+        tone={
+          round.status === "void"
+            ? "rust"
+            : round.overtaken
+              ? "gold"
+              : "emerald"
+        }
         label="Outcome"
         value={
-          round.status === "void"
-            ? "Void"
-            : round.overtaken
-              ? "Overtaken"
-              : round.status === "completed"
-                ? "Defended"
-                : "Running"
+          <span
+            className={
+              round.status === "void"
+                ? "text-rust"
+                : round.overtaken
+                  ? "text-gold"
+                  : undefined
+            }
+          >
+            {round.status === "void"
+              ? "Void"
+              : round.overtaken
+                ? "Overtaken"
+                : round.status === "completed"
+                  ? "Defended"
+                  : "Running"}
+          </span>
         }
         hint={
           topScore !== null
-            ? `top score ${formatScore(topScore)}`
-            : "awaiting settlement"
+            ? `Top score ${formatScore(topScore)}`
+            : "Awaiting settlement"
         }
       />
       <StatTile
         icon={Layers}
+        tone="accent"
         label="Contenders"
         value={
           <span className="tabular-nums">
             {scoredCount} / {round.entries.length}
           </span>
         }
-        hint="scored entries"
+        hint="Scored entries"
       />
       <StatTile
         icon={Tag}
-        label="Eligible labels"
+        tone="emerald"
+        label="Eligible Labels"
         value={
           <span className="tabular-nums">{round.eligible_labels.length}</span>
         }
         hint={
           round.skipped_labels.length > 0
             ? `${round.skipped_labels.length} skipped (quota unmet)`
-            : "all campaign labels met quota"
+            : "All campaign labels met quota"
         }
       />
       <StatTile
         icon={Clock}
+        tone="neutral"
         label={round.status === "running" ? "Elapsed" : "Duration"}
         value={
           round.status === "running" && round.started_at ? (
@@ -167,9 +202,9 @@ export function RoundStats({
         }
         hint={
           round.settled_at
-            ? `settled ${formatUtc(round.settled_at)}`
+            ? `Settled ${formatUtc(round.settled_at)}`
             : round.heartbeat_at
-              ? `heartbeat ${formatUtc(round.heartbeat_at)}`
+              ? `Heartbeat ${formatUtc(round.heartbeat_at)}`
               : "—"
         }
       />
@@ -187,33 +222,34 @@ export function RoundMetadata({
   return (
     <Panel
       icon={Hash}
+      tone="neutral"
       title="Round Metadata"
-      bodyClassName="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
+      bodyClassName="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0"
     >
-      <PanelRow label="Round ID" className="bg-background">
+      <MetaCell label="Round ID">
         <CopyableMono value={String(round.round_id)} />
-      </PanelRow>
-      <PanelRow label="Seed Block" className="bg-background">
+      </MetaCell>
+      <MetaCell label="Seed Block">
         <CopyableMono
           value={String(round.seed_block)}
           display={round.seed_block.toLocaleString("en-US")}
           href={blockExplorerHref(round.seed_block, network)}
         />
-      </PanelRow>
-      <PanelRow label="Leader Quality" className="bg-background">
-        <span className="tabular-nums text-secondary">
+      </MetaCell>
+      <MetaCell label="Leader Quality">
+        <span className="tabular-nums text-foreground">
           {round.leader_quality !== null
             ? formatScore(round.leader_quality)
             : "—"}
         </span>
-      </PanelRow>
-      <PanelRow label="Eligible Labels" className="bg-background">
-        <div className="flex flex-wrap gap-1.5">
+      </MetaCell>
+      <MetaCell label="Eligible Labels">
+        <div className="flex flex-wrap gap-1.5 font-sans">
           {round.eligible_labels.length > 0 ? (
             round.eligible_labels.map((label) => (
               <span
                 key={label}
-                className="border border-accent/40 bg-accent-dim px-2 py-0.5 text-caption text-accent"
+                className="rounded-full border border-accent/25 bg-accent-dim/75 px-2.5 py-0.5 text-label font-medium text-accent capitalize"
               >
                 {label}
               </span>
@@ -222,31 +258,31 @@ export function RoundMetadata({
             <span className="text-muted">—</span>
           )}
         </div>
-      </PanelRow>
+      </MetaCell>
       {round.skipped_labels.length > 0 ? (
-        <PanelRow label="Skipped Labels" className="bg-background">
-          <div className="flex flex-wrap gap-1.5">
+        <MetaCell label="Skipped Labels">
+          <div className="flex flex-wrap gap-1.5 font-sans">
             {round.skipped_labels.map((label) => (
               <span
                 key={label}
-                className="border border-rust/40 px-2 py-0.5 text-caption text-rust"
+                className="rounded-full border border-rust/30 bg-rust-dim px-2.5 py-0.5 text-label font-medium text-rust capitalize"
               >
                 {label}
               </span>
             ))}
           </div>
-        </PanelRow>
+        </MetaCell>
       ) : null}
-      <PanelRow label="Started" className="bg-background">
+      <MetaCell label="Started">
         <span className="text-secondary">
           {round.started_at ? formatUtc(round.started_at) : "—"}
         </span>
-      </PanelRow>
-      <PanelRow label="Settled" className="bg-background">
+      </MetaCell>
+      <MetaCell label="Settled">
         <span className="text-secondary">
           {round.settled_at ? formatUtc(round.settled_at) : "Not settled yet"}
         </span>
-      </PanelRow>
+      </MetaCell>
     </Panel>
   );
 }

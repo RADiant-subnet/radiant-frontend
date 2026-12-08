@@ -12,8 +12,8 @@ import {
 import { formatScore } from "@/lib/api/format";
 import type { ScoreProgressPoint } from "@/lib/api/types";
 
-const PAD = { top: 16, right: 16, bottom: 30, left: 48 };
-const LEADER_HALO_R = 7;
+const PAD = { top: 20, right: 18, bottom: 32, left: 50 };
+const LEADER_HALO_R = 8;
 const HEIGHT = 300;
 const COMPACT_HEIGHT = 240;
 const SSR_WIDTH = 900;
@@ -93,7 +93,9 @@ export function ScoreProgressChart({
 }) {
   const { ref, width } = useMeasuredWidth();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const clipId = `score-plot-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const clipId = `score-plot-${uid}`;
+  const areaGradId = `score-area-${uid}`;
 
   const compact = width < COMPACT_BELOW;
   const height = compact ? COMPACT_HEIGHT : HEIGHT;
@@ -121,9 +123,26 @@ export function ScoreProgressChart({
 
   const scored = points.flatMap((point, index) =>
     point.leader_score !== null
-      ? [{ index, x: xFor(index), y: yFor(point.leader_score) }]
+      ? [
+          {
+            index,
+            x: xFor(index),
+            y: yFor(point.leader_score),
+            overtaken: point.overtaken,
+          },
+        ]
       : []
   );
+
+  const areaPath =
+    scored.length >= 2
+      ? [
+          `M ${scored[0].x} ${plotBottom}`,
+          ...scored.map((pt) => `L ${pt.x} ${pt.y}`),
+          `L ${scored[scored.length - 1].x} ${plotBottom}`,
+          "Z",
+        ].join(" ")
+      : "";
 
   const xLabels = labelledOrdinals(points.length);
   const active = activeIndex === null ? null : (points[activeIndex] ?? null);
@@ -182,7 +201,7 @@ export function ScoreProgressChart({
         onPointerLeave={() => setActiveIndex(null)}
         onKeyDown={onKeyDown}
         onBlur={() => setActiveIndex(null)}
-        className="relative w-full touch-pan-y select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        className="relative w-full touch-pan-y rounded-xl select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         <svg
           width={width}
@@ -192,6 +211,21 @@ export function ScoreProgressChart({
           aria-label={summary}
           className="block overflow-visible"
         >
+          <defs>
+            <clipPath id={clipId}>
+              <rect
+                x={0}
+                y={0}
+                width={width}
+                height={plotBottom + LEADER_HALO_R}
+              />
+            </clipPath>
+            <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.0" />
+            </linearGradient>
+          </defs>
+
           {domain.ticks.map((tick) => (
             <g key={tick}>
               <line
@@ -203,6 +237,7 @@ export function ScoreProgressChart({
                   tick === 0 ? "stroke-border-strong" : "stroke-border"
                 }
                 strokeWidth={1}
+                strokeDasharray={tick === 0 ? undefined : "3 5"}
                 shapeRendering="crispEdges"
               />
               <text
@@ -210,7 +245,7 @@ export function ScoreProgressChart({
                 y={yFor(tick)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-muted font-mono text-caption tabular-nums"
+                className="fill-muted font-mono text-label tabular-nums"
               >
                 {formatScore(tick, 2)}
               </text>
@@ -222,7 +257,7 @@ export function ScoreProgressChart({
               <text
                 key={point.round_id}
                 x={xFor(index)}
-                y={plotBottom + 18}
+                y={plotBottom + 20}
                 textAnchor={
                   index === 0
                     ? "start"
@@ -230,7 +265,7 @@ export function ScoreProgressChart({
                       ? "end"
                       : "middle"
                 }
-                className="fill-muted font-mono text-caption tabular-nums"
+                className="fill-muted font-mono text-label tabular-nums"
               >
                 R{point.round_ordinal}
               </text>
@@ -244,26 +279,19 @@ export function ScoreProgressChart({
                 x1={xFor(index)}
                 x2={xFor(index)}
                 y1={plotBottom}
-                y2={plotBottom + 5}
+                y2={plotBottom + 6}
                 className="stroke-rust"
-                strokeWidth={1.5}
-                shapeRendering="crispEdges"
+                strokeWidth={2}
+                strokeLinecap="round"
               />
             ) : null
           )}
 
-          <defs>
-            <clipPath id={clipId}>
-              <rect
-                x={0}
-                y={0}
-                width={width}
-                height={plotBottom + LEADER_HALO_R}
-              />
-            </clipPath>
-          </defs>
-
           <g clipPath={`url(#${clipId})`}>
+            {areaPath ? (
+              <path d={areaPath} fill={`url(#${areaGradId})`} />
+            ) : null}
+
             {scored.slice(0, -1).map((from, i) => {
               const to = scored[i + 1];
               const contiguous = to.index === from.index + 1;
@@ -275,7 +303,7 @@ export function ScoreProgressChart({
                   x2={to.x}
                   y2={to.y}
                   className="stroke-accent"
-                  strokeWidth={1.5}
+                  strokeWidth={2.2}
                   strokeDasharray={contiguous ? undefined : "4 4"}
                   strokeLinecap="round"
                 />
@@ -290,8 +318,8 @@ export function ScoreProgressChart({
                     key={`${point.round_id}-${entry.entry_id}`}
                     cx={xFor(index)}
                     cy={yFor(entry.final_score)}
-                    r={2.5}
-                    className="fill-secondary/50"
+                    r={3}
+                    className="fill-secondary/45"
                   />
                 ) : null
               )
@@ -303,38 +331,38 @@ export function ScoreProgressChart({
                 x2={xFor(activeIndex)}
                 y1={PAD.top}
                 y2={plotBottom}
-                className="stroke-border-strong"
+                className="stroke-accent/45"
                 strokeWidth={1}
-                shapeRendering="crispEdges"
+                strokeDasharray="3 3"
               />
             ) : null}
 
-            {scored.map(({ index, x, y }, i) => {
+            {scored.map(({ index, x, y, overtaken }, i) => {
               const isLast = i === scored.length - 1;
               const isActive = index === activeIndex;
               return (
                 <g key={`dot-${index}`}>
-                  {isLast ? (
+                  {isLast || overtaken ? (
                     <circle
                       cx={x}
                       cy={y}
-                      r={LEADER_HALO_R}
-                      className="fill-accent/20"
+                      r={isLast ? LEADER_HALO_R : 6}
+                      className={overtaken ? "fill-gold/20" : "fill-accent/20"}
                     />
                   ) : null}
                   <circle
                     cx={x}
                     cy={y}
-                    r={isActive ? 4.5 : 3}
-                    className="fill-accent"
+                    r={isActive ? 5 : 3.5}
+                    className={overtaken ? "fill-gold" : "fill-accent"}
                   />
                   {isActive ? (
                     <circle
                       cx={x}
                       cy={y}
-                      r={4.5}
+                      r={5}
                       className="fill-none stroke-background"
-                      strokeWidth={1.5}
+                      strokeWidth={1.75}
                     />
                   ) : null}
                 </g>
@@ -359,20 +387,36 @@ export function ScoreProgressChart({
         ) : null}
       </div>
 
-      <figcaption className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-caption text-muted">
+      <figcaption className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3 text-caption text-muted">
         <span className="inline-flex items-center gap-2">
-          <span className="inline-block h-px w-4 bg-accent" aria-hidden />
+          <span
+            className="inline-block h-0.5 w-4 rounded-full bg-accent"
+            aria-hidden
+          />
           Winning score
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="inline-block size-1.5 bg-secondary/40" aria-hidden />
+          <span
+            className="inline-block size-2 rounded-full bg-gold"
+            aria-hidden
+          />
+          Crown overtaken
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span
+            className="inline-block size-2 rounded-full bg-secondary/45"
+            aria-hidden
+          />
           Other entries
         </span>
         <span className="inline-flex items-center gap-2">
-          <span className="inline-block h-2 w-px bg-rust" aria-hidden />
+          <span
+            className="inline-block h-2.5 w-0.5 rounded-full bg-rust"
+            aria-hidden
+          />
           Void round
         </span>
-        <span className="ml-auto">{scoringLabel}</span>
+        <span className="ml-auto font-mono text-label">{scoringLabel}</span>
       </figcaption>
     </figure>
   );
@@ -393,7 +437,7 @@ function Tooltip({
   anchor: "top" | "bottom";
   bottomInset: number;
 }) {
-  const boxWidth = compact ? 196 : 240;
+  const boxWidth = compact ? 204 : 248;
   const left = Math.max(0, Math.min(width - boxWidth, x - boxWidth / 2));
   const scoredEntries = point.entries.filter((e) => e.final_score !== null);
 
@@ -406,35 +450,46 @@ function Tooltip({
         width: boxWidth,
         ...(anchor === "top" ? { top: PAD.top } : { bottom: bottomInset + 8 }),
       }}
-      className="pointer-events-none absolute z-10 border border-border-strong bg-background px-3 py-2.5 font-mono text-caption shadow-lg"
+      className="pointer-events-none absolute z-10 rounded-xl border border-border-strong bg-surface-elevated/95 px-3.5 py-2.5 shadow-xl backdrop-blur-md"
     >
-      <p className="flex items-baseline justify-between gap-3 text-muted">
-        <span className="uppercase tracking-caps">
-          Round {point.round_ordinal}
-        </span>
-        <span className={point.status === "void" ? "text-rust" : "text-muted"}>
+      <p className="flex items-baseline justify-between gap-3 text-label font-semibold">
+        <span className="text-foreground">Round {point.round_ordinal}</span>
+        <span
+          className={
+            point.status === "void"
+              ? "text-rust capitalize"
+              : "text-muted capitalize"
+          }
+        >
           {point.status}
         </span>
       </p>
-      <p className="mt-2 text-body text-foreground tabular-nums">
+      <p className="mt-1.5 font-mono text-body-sm font-semibold text-foreground tabular-nums">
         {point.leader_score === null ? (
-          <span className="text-muted">{statusNote(point) || "no score"}</span>
+          <span className="font-sans text-caption font-normal text-muted">
+            {statusNote(point) || "no score"}
+          </span>
         ) : (
           <>
             Score {formatScore(point.leader_score)}
-            {point.leader_quality !== null
-              ? ` · Q ${formatScore(point.leader_quality)}`
-              : ""}
+            {point.leader_quality !== null ? (
+              <span className="text-accent">
+                {" "}
+                · Q {formatScore(point.leader_quality)}
+              </span>
+            ) : null}
           </>
         )}
       </p>
       {scoredEntries.length > 0 ? (
-        <p className="mt-1.5 text-muted">
+        <p className="mt-1 text-label text-muted">
           {scoredEntries.length} scored
           {point.entries.length > scoredEntries.length
             ? ` · ${point.entries.length - scoredEntries.length} failed`
             : ""}
-          {point.overtaken ? " · crown changed" : ""}
+          {point.overtaken ? (
+            <span className="font-medium text-gold"> · crown changed</span>
+          ) : null}
         </p>
       ) : null}
     </div>
