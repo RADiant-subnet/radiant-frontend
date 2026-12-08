@@ -127,6 +127,7 @@ export type Campaign = {
   submission_fee: { amount_tao: string; recipient: string };
   submission_fee_history: FeeEntry[];
   visibility: VisibilityPolicy;
+  opened_at_block: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -168,6 +169,8 @@ export type LeaderHistoryEntry = {
 
 export type LeaderHistoryResponse = {
   campaign_id: string;
+  has_more: boolean;
+  next_before_id: number | null;
   history: LeaderHistoryEntry[];
 };
 
@@ -208,12 +211,7 @@ export type PerLabelMetric = {
 export type RoundStatus = "running" | "completed" | "void" | string;
 export type EntryRole = "leader" | "challenger" | string;
 export type EntryStatus =
-  | "pending"
-  | "running"
-  | "scored"
-  | "failed"
-  | "infra_failed"
-  | string;
+  "pending" | "running" | "scored" | "failed" | "infra_failed" | string;
 
 export type RoundEntry = {
   entry_id: number;
@@ -437,6 +435,13 @@ export type SubmissionLookup = {
   rejections: IntakeRejection[];
 };
 
+export type CampaignSubmissionDetail = {
+  campaign_id: string;
+  sha256: string;
+  submission: SubmissionRecord | null;
+  rejections: IntakeRejection[];
+};
+
 export type SubmissionLogItem = {
   submission_id: number;
   kind: "build" | "qualification" | string;
@@ -474,6 +479,7 @@ export type WeightBreakdownItem = {
     | "burned_disqualified"
     | "burned_deregistered"
     | string;
+  leader_history_id?: number | null;
   submission_id?: number;
   hotkey?: string;
   uid?: number;
@@ -547,7 +553,8 @@ export const SUBMISSION_STATE_META: Record<string, SubmissionStateMeta> = {
   identity_ok: {
     state: "identity_ok",
     label: "Identity OK (g0)",
-    description: "Hotkey registered on subnet, campaign open, not disqualified.",
+    description:
+      "Hotkey registered on subnet, campaign open, not disqualified.",
     tone: "progress",
   },
   fetched: {
@@ -643,7 +650,8 @@ export const SUBMISSION_STATE_META: Record<string, SubmissionStateMeta> = {
   seeded_leader: {
     state: "seeded_leader",
     label: "Seeded Leader",
-    description: "Promoted as initial campaign seed baseline (emissions burned).",
+    description:
+      "Promoted as initial campaign seed baseline (emissions burned).",
     tone: "neutral",
   },
   round_infra_requeued: {

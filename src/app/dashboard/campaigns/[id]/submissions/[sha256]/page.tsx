@@ -18,9 +18,9 @@ import { huggingFaceTreeHref, isSafeArtifactUrl } from "@/lib/api/artifacts";
 import { getPublicApiDisplayUrl } from "@/lib/api/config";
 import {
   getCampaign,
+  getCampaignSubmission,
   getInfo,
   getSolutionReveal,
-  getSubmissionLookup,
 } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
 import { truncateHash } from "@/lib/api/format";
@@ -53,19 +53,16 @@ async function SubmissionSections({
   campaignId: string;
   sha256: string;
 }) {
-  let lookup;
+  let detail;
   try {
-    lookup = await getSubmissionLookup(sha256);
+    detail = await getCampaignSubmission(campaignId, sha256);
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
       <div className="space-y-8">
         <LivePoll enabled />
         <div className="flex items-start gap-4">
-          <BackLink
-            href={campaignHref(campaignId)}
-            label="Back to campaign"
-          />
+          <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
           <h1 className="font-mono text-display-section text-foreground">
             {truncateHash(sha256, 8, 6)}
           </h1>
@@ -81,10 +78,8 @@ async function SubmissionSections({
     );
   }
 
-  const record = lookup.submissions.find((s) => s.campaign_id === campaignId);
-  const campaignRejections = lookup.rejections.filter(
-    (r) => !r.campaign_id || r.campaign_id === campaignId
-  );
+  const record = detail.submission;
+  const campaignRejections = detail.rejections;
 
   if (!record) {
     if (campaignRejections.length > 0) {

@@ -1,4 +1,11 @@
-import { Crown, ExternalLink, History, Repeat2, TrendingUp, Trophy } from "lucide-react";
+import {
+  Crown,
+  ExternalLink,
+  History,
+  Repeat2,
+  TrendingUp,
+  Trophy,
+} from "lucide-react";
 import Link from "next/link";
 import { CopyableMono } from "@/components/dashboard/copyable-mono";
 import {
@@ -54,8 +61,7 @@ export function CampaignLeaders({
   const best = scoredPoints.length
     ? Math.max(...scoredPoints.map((p) => p.leader_score ?? 0))
     : null;
-  const bestRound =
-    scoredPoints.find((p) => p.leader_score === best) ?? null;
+  const bestRound = scoredPoints.find((p) => p.leader_score === best) ?? null;
   const latest = scoredPoints.at(-1) ?? null;
 
   if (!leader && scoredPoints.length === 0 && history.history.length === 0) {
@@ -123,9 +129,7 @@ export function CampaignLeaders({
             </span>
           }
           hint={
-            bestRound
-              ? `round ${bestRound.round_ordinal}`
-              : "no scored rounds"
+            bestRound ? `round ${bestRound.round_ordinal}` : "no scored rounds"
           }
         />
 

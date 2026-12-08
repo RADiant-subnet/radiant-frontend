@@ -44,8 +44,14 @@ export function CampaignMetadata({
   feeCurrency: string;
 }) {
   const { manifest } = campaign;
-  const { scoring_rule: rule, limits, hardware, rounds, gates, emission_rule } =
-    manifest;
+  const {
+    scoring_rule: rule,
+    limits,
+    hardware,
+    rounds,
+    gates,
+    emission_rule,
+  } = manifest;
 
   return (
     <div className="space-y-6">
@@ -175,6 +181,14 @@ export function CampaignMetadata({
             {emission_rule.decay_blocks.toLocaleString("en-US")} blocks
           </span>
         </GridRow>
+        {campaign.opened_at_block !== null ? (
+          <GridRow label="Opened at block">
+            <CopyableMono
+              value={String(campaign.opened_at_block)}
+              display={campaign.opened_at_block.toLocaleString("en-US")}
+            />
+          </GridRow>
+        ) : null}
       </Panel>
 
       <Panel

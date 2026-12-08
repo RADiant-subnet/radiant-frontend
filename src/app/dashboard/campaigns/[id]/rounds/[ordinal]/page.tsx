@@ -15,11 +15,7 @@ import {
 } from "@/components/dashboard/round-detail";
 import { RoundEntries } from "@/components/dashboard/round-entries";
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
-import {
-  getCampaign,
-  getInfo,
-  getRoundByOrdinal,
-} from "@/lib/api/endpoints";
+import { getCampaign, getInfo, getRoundByOrdinal } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
 import { isLiveRound } from "@/lib/api/types";
 import { campaignHref, parseRoundOrdinal } from "@/lib/routes";
@@ -57,10 +53,7 @@ async function RoundSections({
       <div className="space-y-8">
         <LivePoll enabled />
         <div className="flex items-start gap-4">
-          <BackLink
-            href={campaignHref(campaignId)}
-            label="Back to campaign"
-          />
+          <BackLink href={campaignHref(campaignId)} label="Back to campaign" />
           <h1 className="font-mono text-display-section text-foreground">
             Round {ordinal}
           </h1>

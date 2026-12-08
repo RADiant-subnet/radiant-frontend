@@ -3,6 +3,7 @@ import type {
   CampaignLeader,
   CampaignManifest,
   CampaignStatus,
+  CampaignSubmissionDetail,
   FeeEntry,
   HealthResponse,
   InfoResponse,
@@ -248,8 +249,9 @@ function parseManifest(raw: unknown, campaignId: string): CampaignManifest {
     gates: {
       weights_formats: asStringArray(gates.weights_formats),
       obfuscation_rules:
-        asNullableString(gates.obfuscation_rules ?? gates.obfuscation_ruleset) ??
-        "radiant-v1",
+        asNullableString(
+          gates.obfuscation_rules ?? gates.obfuscation_ruleset
+        ) ?? "radiant-v1",
     },
     emission_rule: {
       name: asString(emission.name, "linear_decay"),
@@ -287,6 +289,7 @@ export function parseCampaign(raw: unknown): Campaign {
     },
     submission_fee_history: history,
     visibility: parseVisibility(obj.visibility),
+    opened_at_block: asNullableNumber(obj.opened_at_block),
     created_at: asString(obj.created_at),
     updated_at: asString(obj.updated_at),
   };
@@ -348,6 +351,8 @@ export function parseLeaderHistory(
   });
   return {
     campaign_id: asString(obj.campaign_id, campaignId),
+    has_more: asBoolean(obj.has_more, false),
+    next_before_id: asNullableNumber(obj.next_before_id),
     history,
   };
 }
@@ -487,9 +492,7 @@ export function parseRoundDetail(raw: unknown): RoundDetail {
     started_at: asNullableString(obj.started_at),
     heartbeat_at: asNullableString(obj.heartbeat_at),
     settled_at: asNullableString(obj.settled_at),
-    entries: Array.isArray(obj.entries)
-      ? obj.entries.map(parseRoundEntry)
-      : [],
+    entries: Array.isArray(obj.entries) ? obj.entries.map(parseRoundEntry) : [],
   };
 }
 
@@ -676,63 +679,79 @@ function parseSubmissionRoundEntry(raw: unknown): SubmissionRoundEntry {
   };
 }
 
+function parseSubmissionRecord(raw: unknown): SubmissionRecord {
+  const r = isRecord(raw) ? raw : {};
+  const events: SubmissionEvent[] = Array.isArray(r.events)
+    ? r.events.map((e) => {
+        const ev = isRecord(e) ? e : {};
+        return {
+          state: asString(ev.state),
+          at: asString(ev.at),
+        };
+      })
+    : [];
+  const roundEntries: SubmissionRoundEntry[] = Array.isArray(r.round_entries)
+    ? r.round_entries.map(parseSubmissionRoundEntry)
+    : [];
+  return {
+    submission_id: asNumber(r.submission_id),
+    campaign_id: asString(r.campaign_id),
+    hotkey: asString(r.hotkey),
+    code_sha256: asNullableString(r.code_sha256),
+    gpu: asNullableString(r.gpu),
+    size_bytes: asNullableNumber(r.size_bytes),
+    state: asString(r.state, "pending"),
+    commit_block: asNumber(r.commit_block),
+    reason_code: asNullableString(r.reason_code),
+    reason_detail: asNullableString(r.reason_detail),
+    pin_repo: asNullableString(r.pin_repo),
+    pin_revision: asNullableString(r.pin_revision),
+    pin_public: asBoolean(r.pin_public),
+    revealed: asBoolean(r.revealed),
+    revealed_at: asNullableString(r.revealed_at),
+    payment: asNullableString(r.payment),
+    created_at: asNullableString(r.created_at),
+    updated_at: asNullableString(r.updated_at),
+    events,
+    round_entries: roundEntries,
+  };
+}
+
+function parseIntakeRejection(raw: unknown): IntakeRejection {
+  const r = isRecord(raw) ? raw : {};
+  return {
+    hotkey: asString(r.hotkey),
+    commit_block: asNumber(r.commit_block),
+    campaign_id: asNullableString(r.campaign_id),
+    reason: asString(r.reason),
+    last_seen: asString(r.last_seen),
+  };
+}
+
 export function parseSubmissionLookup(raw: unknown): SubmissionLookup {
   const obj = isRecord(raw) ? raw : {};
   const rawSubs = Array.isArray(obj.submissions) ? obj.submissions : [];
-  const submissions: SubmissionRecord[] = rawSubs.map((item) => {
-    const r = isRecord(item) ? item : {};
-    const events: SubmissionEvent[] = Array.isArray(r.events)
-      ? r.events.map((e) => {
-          const ev = isRecord(e) ? e : {};
-          return {
-            state: asString(ev.state),
-            at: asString(ev.at),
-          };
-        })
-      : [];
-    const roundEntries: SubmissionRoundEntry[] = Array.isArray(r.round_entries)
-      ? r.round_entries.map(parseSubmissionRoundEntry)
-      : [];
-    return {
-      submission_id: asNumber(r.submission_id),
-      campaign_id: asString(r.campaign_id),
-      hotkey: asString(r.hotkey),
-      code_sha256: asNullableString(r.code_sha256),
-      gpu: asNullableString(r.gpu),
-      size_bytes: asNullableNumber(r.size_bytes),
-      state: asString(r.state, "pending"),
-      commit_block: asNumber(r.commit_block),
-      reason_code: asNullableString(r.reason_code),
-      reason_detail: asNullableString(r.reason_detail),
-      pin_repo: asNullableString(r.pin_repo),
-      pin_revision: asNullableString(r.pin_revision),
-      pin_public: asBoolean(r.pin_public),
-      revealed: asBoolean(r.revealed),
-      revealed_at: asNullableString(r.revealed_at),
-      payment: asNullableString(r.payment),
-      created_at: asNullableString(r.created_at),
-      updated_at: asNullableString(r.updated_at),
-      events,
-      round_entries: roundEntries,
-    };
-  });
-
   const rawRej = Array.isArray(obj.rejections) ? obj.rejections : [];
-  const rejections: IntakeRejection[] = rawRej.map((item) => {
-    const r = isRecord(item) ? item : {};
-    return {
-      hotkey: asString(r.hotkey),
-      commit_block: asNumber(r.commit_block),
-      campaign_id: asNullableString(r.campaign_id),
-      reason: asString(r.reason),
-      last_seen: asString(r.last_seen),
-    };
-  });
-
   return {
     sha256: asString(obj.sha256),
-    submissions,
-    rejections,
+    submissions: rawSubs.map(parseSubmissionRecord),
+    rejections: rawRej.map(parseIntakeRejection),
+  };
+}
+
+export function parseCampaignSubmissionDetail(
+  raw: unknown,
+  fallback: { campaign_id: string; sha256: string }
+): CampaignSubmissionDetail {
+  const obj = isRecord(raw) ? raw : {};
+  const rawRej = Array.isArray(obj.rejections) ? obj.rejections : [];
+  return {
+    campaign_id: asString(obj.campaign_id, fallback.campaign_id),
+    sha256: asString(obj.sha256, fallback.sha256),
+    submission: isRecord(obj.submission)
+      ? parseSubmissionRecord(obj.submission)
+      : null,
+    rejections: rawRej.map(parseIntakeRejection),
   };
 }
 
@@ -788,6 +807,7 @@ export function parseWeightSet(raw: unknown): WeightSet {
     return {
       campaign_id: asString(r.campaign_id),
       status: asString(r.status, "vacant"),
+      leader_history_id: asNullableNumber(r.leader_history_id),
       submission_id: asNullableNumber(r.submission_id) ?? undefined,
       hotkey: asNullableString(r.hotkey) ?? undefined,
       uid: asNullableNumber(r.uid) ?? undefined,

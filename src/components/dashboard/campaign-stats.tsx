@@ -18,7 +18,8 @@ export function CampaignStats({
   const roundSize = rounds?.round_size ?? campaign.manifest.rounds.round_size;
   const maxSize =
     rounds?.round_max_size ?? campaign.manifest.rounds.round_max_size;
-  const pct = roundSize > 0 ? Math.min(100, Math.round((queued / roundSize) * 100)) : 0;
+  const pct =
+    roundSize > 0 ? Math.min(100, Math.round((queued / roundSize) * 100)) : 0;
 
   const revealDelay =
     campaign.visibility.mode === "private"
@@ -35,10 +36,7 @@ export function CampaignStats({
       : campaign.visibility.mode.replaceAll("_", " ");
 
   return (
-    <StatStrip
-      label="Campaign summary"
-      className="grid-cols-2 lg:grid-cols-4"
-    >
+    <StatStrip label="Campaign summary" className="grid-cols-2 lg:grid-cols-4">
       <StatTile
         icon={Repeat2}
         label="Next round queue"

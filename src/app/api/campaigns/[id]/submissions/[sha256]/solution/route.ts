@@ -52,7 +52,11 @@ export async function GET(
       if (error instanceof ApiError) {
         return NextResponse.json(
           { error: "Solution archive is not available for download." },
-          { status: error.status === 403 ? 403 : error.status === 404 ? 404 : 503, headers }
+          {
+            status:
+              error.status === 403 ? 403 : error.status === 404 ? 404 : 503,
+            headers,
+          }
         );
       }
       return NextResponse.json(

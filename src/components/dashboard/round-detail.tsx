@@ -1,4 +1,12 @@
-import { ArrowUpRight, Clock, Crown, Hash, Layers, ShieldAlert, Tag } from "lucide-react";
+import {
+  ArrowUpRight,
+  Clock,
+  Crown,
+  Hash,
+  Layers,
+  ShieldAlert,
+  Tag,
+} from "lucide-react";
 import Link from "next/link";
 import { CopyableMono } from "@/components/dashboard/copyable-mono";
 import { LiveElapsed } from "@/components/dashboard/live-elapsed";
@@ -16,11 +24,7 @@ import {
   formatScore,
   formatUtc,
 } from "@/lib/api/format";
-import {
-  blockExplorerHref,
-  campaignHref,
-  roundAuditHref,
-} from "@/lib/routes";
+import { blockExplorerHref, campaignHref, roundAuditHref } from "@/lib/routes";
 import type { Campaign, NetworkName, RoundDetail } from "@/lib/api/types";
 
 export function RoundTitle({

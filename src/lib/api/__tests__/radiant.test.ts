@@ -7,6 +7,8 @@ import {
 } from "@/lib/api/audit-math";
 import {
   parseCampaign,
+  parseCampaignSubmissionDetail,
+  parseLeaderHistory,
   parseRoundsPage,
   parseScoreProgress,
   parseSubmissionLookup,
@@ -75,11 +77,13 @@ describe("parsers", () => {
         { amount_tao: "0.01", recipient: "5A", effective_from_block: 0 },
       ],
       visibility: { mode: "public_after_reveal", reveal_delay_s: 172800 },
+      opened_at_block: 8500000,
       created_at: "2026-12-01T00:00:00+00:00",
       updated_at: "2026-12-01T00:00:00+00:00",
     });
     expect(camp.manifest.limits.eval_timeout_min_s).toBe(300);
     expect(camp.manifest.gates.obfuscation_rules).toBe("radiant-v1");
+    expect(camp.opened_at_block).toBe(8500000);
   });
 
   it("parses paginated rounds, score progress, submissions, and weights", () => {
@@ -139,13 +143,50 @@ describe("parsers", () => {
       burn_uid: 0,
       weights: { "0": 0.9, "7": 0.1 },
       breakdown: [
-        { campaign_id: "testnet-cxr-01", status: "active", emission_share: 0.1 },
+        {
+          campaign_id: "testnet-cxr-01",
+          status: "active",
+          leader_history_id: 9,
+          emission_share: 0.1,
+        },
       ],
       set_on_chain: true,
       tx_hash: "8600001-1",
       created_at: "2026-12-08T00:00:00+00:00",
     });
     expect(weights.weights["7"]).toBe(0.1);
+    expect(weights.breakdown[0].leader_history_id).toBe(9);
+
+    const history = parseLeaderHistory(
+      {
+        campaign_id: "testnet-cxr-01",
+        has_more: true,
+        next_before_id: 9,
+        history: [],
+      },
+      "testnet-cxr-01"
+    );
+    expect(history.has_more).toBe(true);
+    expect(history.next_before_id).toBe(9);
+
+    const csub = parseCampaignSubmissionDetail(
+      {
+        campaign_id: "testnet-cxr-01",
+        sha256: "sha256:" + "a".repeat(64),
+        submission: {
+          submission_id: 42,
+          campaign_id: "testnet-cxr-01",
+          hotkey: "5GZ9",
+          state: "scored",
+          commit_block: 100,
+          events: [],
+          round_entries: [],
+        },
+        rejections: [],
+      },
+      { campaign_id: "testnet-cxr-01", sha256: "sha256:" + "a".repeat(64) }
+    );
+    expect(csub.submission?.submission_id).toBe(42);
   });
 });
 

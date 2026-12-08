@@ -1,6 +1,7 @@
 import type {
   Campaign,
   CampaignLeader,
+  CampaignSubmissionDetail,
   HealthResponse,
   InfoResponse,
   LeaderHistoryResponse,
@@ -141,6 +142,7 @@ const MOCK_CAMPAIGN: Campaign = {
     fast_reveal_quality_threshold: 0.5,
     fast_reveal_delay_s: 21600,
   },
+  opened_at_block: 8500000,
   created_at: "2026-12-01T00:00:00+00:00",
   updated_at: "2026-12-08T12:00:00+00:00",
 };
@@ -350,7 +352,12 @@ const MOCK_ROUND_DETAIL: RoundDetail = {
 };
 
 function buildMockEvidence(): RoundEvidence {
-  const labels = ["fibrosis", "pneumonia", "silicosis", "tuberculosis"] as const;
+  const labels = [
+    "fibrosis",
+    "pneumonia",
+    "silicosis",
+    "tuberculosis",
+  ] as const;
   const items = Array.from({ length: 24 }, (_, idx) => {
     const hex = idx.toString(16).padStart(2, "0");
     return {
@@ -373,7 +380,10 @@ function buildMockEvidence(): RoundEvidence {
             const truth = it.labels[lbl];
             const jitter = ((idx * 7 + li * 13) % 19) * 0.014;
             const raw = truth ? bias - jitter : 1 - bias + jitter;
-            return [lbl, Number(Math.max(0.01, Math.min(0.99, raw)).toFixed(3))];
+            return [
+              lbl,
+              Number(Math.max(0.01, Math.min(0.99, raw)).toFixed(3)),
+            ];
           })
         ),
       ])
@@ -472,6 +482,8 @@ export function mockGetLeaderHistory(
   mockGetCampaign(campaignId);
   return {
     campaign_id: campaignId,
+    has_more: false,
+    next_before_id: null,
     history: [
       {
         id: 9,
@@ -698,6 +710,17 @@ export function mockGetRound(roundId: number): RoundDetail {
     path: `/v1/rounds/${roundId}`,
     detail: "no such round",
   });
+}
+
+export function mockGetRoundByOrdinal(
+  campaignId: string,
+  ordinal: number
+): RoundDetail | null {
+  mockGetCampaign(campaignId);
+  if (ordinal === 3) return mockGetRound(12);
+  if (ordinal === 2) return mockGetRound(10);
+  if (ordinal === 1) return mockGetRound(8);
+  return null;
 }
 
 export function mockGetRoundEntryReport(
@@ -1071,9 +1094,7 @@ export function mockGetSolutionReveal(
     code_sha256: sub.code_sha256 ?? CODE_SHA_WINNER,
     revealed: sub.revealed,
     revealed_at: sub.revealed_at,
-    eligible_at: sub.revealed
-      ? sub.revealed_at
-      : "2026-12-10T21:00:00+00:00",
+    eligible_at: sub.revealed ? sub.revealed_at : "2026-12-10T21:00:00+00:00",
     delay_s: 172800,
     fast_reveal: false,
     public_object_key: sub.revealed
@@ -1085,6 +1106,32 @@ export function mockGetSolutionReveal(
     pin_repo: sub.pin_repo,
     pin_revision: sub.pin_revision,
     pin_public: sub.pin_public,
+  };
+}
+
+export function mockGetCampaignSubmissionDetail(
+  campaignId: string,
+  sha256: string
+): CampaignSubmissionDetail {
+  mockGetCampaign(campaignId);
+  const lookup = mockGetSubmissionLookup(sha256);
+  const submission =
+    lookup.submissions.find((s) => s.campaign_id === campaignId) ?? null;
+  const rejections = lookup.rejections.filter(
+    (r) => !r.campaign_id || r.campaign_id === campaignId
+  );
+  if (!submission && rejections.length === 0) {
+    throw new ApiError({
+      status: 404,
+      path: `/v1/campaigns/${campaignId}/submissions/${sha256}`,
+      detail: "no such submission in campaign",
+    });
+  }
+  return {
+    campaign_id: campaignId,
+    sha256,
+    submission,
+    rejections,
   };
 }
 
@@ -1101,6 +1148,7 @@ export function mockGetWeights(): WeightSet {
       {
         campaign_id: "testnet-cxr-01",
         status: "active",
+        leader_history_id: 9,
         submission_id: 42,
         hotkey: HK_WINNER,
         uid: 7,

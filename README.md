@@ -4,16 +4,16 @@ Public dashboard for the **RADiant** Bittensor chest X-ray classification subnet
 
 ## Routes
 
-| Route | Validator API Endpoints | Purpose |
-| :--- | :--- | :--- |
-| `/` | — | Redirects to `/dashboard` |
-| `/dashboard` | `GET /v1/campaigns`, `GET /v1/weights`, `GET /v1/info`, `GET /health` | Open/upcoming/closed/archived campaigns with target labels, allowed GPUs, fees, and active emission share |
-| `/dashboard/campaigns/[id]` | `GET /v1/campaigns/:id`, `/rounds`, `/submissions`, `/leader`, `/leader-history`, `/score-progress` | Campaign overview with queue progress bar, tabbed Rounds / Submissions / Manifest / Leaders views, and score progress chart |
-| `/dashboard/campaigns/[id]/rounds/[ordinal]` | `GET /v1/campaigns/:id/rounds`, `GET /v1/rounds/:roundId` | Full round scorecard with ranked contenders, quality/speed/cost scores, GPU observed, wall time, and USD cost |
-| `/dashboard/campaigns/[id]/rounds/[ordinal]/entries/[entryId]` | `GET /v1/rounds/:roundId/entries/:entryId/report` | Two-factor quality breakdown (80% AUROC + 20% chance-adjusted F2-beta), per-label metric grid, and sandbox timings |
-| `/dashboard/campaigns/[id]/rounds/[ordinal]/audit` | `GET /v1/rounds/:roundId/evidence` | Client-side Audit Explorer with interactive ROC curves, F2-beta threshold slider, confusion matrix, and live in-browser score verification |
-| `/dashboard/campaigns/[id]/submissions/[sha256]` | `GET /v1/submissions/:sha256`, `/logs`, `/v1/campaigns/:id/submissions/:sha256/solution` | Gate-by-gate pipeline timeline (g0–g9 + rounds), live Build/Qualification log tabs, intake rejections, reveal countdown, verified ZIP download, HF weights link, and `radiant-sdk prepare --from` command |
-| `/dashboard/emissions` | `GET /v1/weights`, `GET /v1/campaigns` | Latest owner weight vector, burn UID share vs active campaign leader UIDs, linear decay progress, and on-chain `tx_hash` |
+| Route                                                          | Validator API Endpoints                                                                                                               | Purpose                                                                                                                                                                                                   |
+| :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                            | —                                                                                                                                     | Redirects to `/dashboard`                                                                                                                                                                                 |
+| `/dashboard`                                                   | `GET /v1/campaigns`, `GET /v1/weights`, `GET /v1/info`, `GET /health`                                                                 | Open/upcoming/closed/archived campaigns with target labels, allowed GPUs, fees, and active emission share                                                                                                 |
+| `/dashboard/campaigns/[id]`                                    | `GET /v1/campaigns/:id`, `/rounds`, `/submissions`, `/leader`, `/leader-history`, `/score-progress`                                   | Campaign overview with queue progress bar, tabbed Rounds / Submissions / Manifest / Leaders views, and score progress chart                                                                               |
+| `/dashboard/campaigns/[id]/rounds/[ordinal]`                   | `GET /v1/campaigns/:id/rounds/:ordinal`                                                                                               | Full round scorecard with ranked contenders, quality/speed/cost scores, GPU observed, wall time, and USD cost                                                                                             |
+| `/dashboard/campaigns/[id]/rounds/[ordinal]/entries/[entryId]` | `GET /v1/campaigns/:id/rounds/:ordinal`, `GET /v1/rounds/:roundId/entries/:entryId/report`                                            | Two-factor quality breakdown (80% AUROC + 20% chance-adjusted F2-beta), per-label metric grid, and sandbox timings                                                                                        |
+| `/dashboard/campaigns/[id]/rounds/[ordinal]/audit`             | `GET /v1/campaigns/:id/rounds/:ordinal`, `GET /v1/rounds/:roundId/evidence`                                                           | Client-side Audit Explorer with interactive ROC curves, F2-beta threshold slider, confusion matrix, and live in-browser score verification                                                                |
+| `/dashboard/campaigns/[id]/submissions/[sha256]`               | `GET /v1/campaigns/:id/submissions/:sha256`, `GET /v1/submissions/:sha256/logs`, `GET /v1/campaigns/:id/submissions/:sha256/solution` | Gate-by-gate pipeline timeline (g0–g9 + rounds), live Build/Qualification log tabs, intake rejections, reveal countdown, verified ZIP download, HF weights link, and `radiant-sdk prepare --from` command |
+| `/dashboard/emissions`                                         | `GET /v1/weights`, `GET /v1/campaigns`                                                                                                | Latest owner weight vector, burn UID share vs active campaign leader UIDs, linear decay progress, and on-chain `tx_hash`                                                                                  |
 
 ### Server-Only BFF Proxy Routes
 
@@ -50,13 +50,13 @@ npm run dev
 
 ## Environment Variables
 
-| Variable | Scope | Default | Purpose |
-| :--- | :--- | :--- | :--- |
-| `RADIANT_API_URL` | **Server-only** | `http://127.0.0.1:8080` | Base URL of the RADiant validator HTTP API (`https://<RADIANT_API_SITE>` in production). Never prefix with `NEXT_PUBLIC_`. |
-| `RADIANT_PUBLIC_API_URL` | Server-only | Falls back to `RADIANT_API_URL` | Public URL printed inside copyable `radiant-sdk prepare --from` CLI commands. |
-| `RADIANT_ARTIFACT_ALLOWED_HOSTS` | Server-only | `s3.hippius.com,127.0.0.1,localhost` | Allowlist for presigned S3 solution download links. |
-| `RADIANT_USE_MOCKS` | Server-only | unset | Set to `1` for local UI dev or Vercel previews before a live validator is reachable. Never enable in production. |
-| `NEXT_PUBLIC_SITE_URL` | Public | `http://localhost:3000` | Canonical site URL for metadata. |
+| Variable                         | Scope           | Default                              | Purpose                                                                                                                    |
+| :------------------------------- | :-------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `RADIANT_API_URL`                | **Server-only** | `http://127.0.0.1:8080`              | Base URL of the RADiant validator HTTP API (`https://<RADIANT_API_SITE>` in production). Never prefix with `NEXT_PUBLIC_`. |
+| `RADIANT_PUBLIC_API_URL`         | Server-only     | Falls back to `RADIANT_API_URL`      | Public URL printed inside copyable `radiant-sdk prepare --from` CLI commands.                                              |
+| `RADIANT_ARTIFACT_ALLOWED_HOSTS` | Server-only     | `s3.hippius.com,127.0.0.1,localhost` | Allowlist for presigned S3 solution download links.                                                                        |
+| `RADIANT_USE_MOCKS`              | Server-only     | unset                                | Set to `1` for local UI dev or Vercel previews before a live validator is reachable. Never enable in production.           |
+| `NEXT_PUBLIC_SITE_URL`           | Public          | `http://localhost:3000`              | Canonical site URL for metadata.                                                                                           |
 
 ## Scripts
 
@@ -73,6 +73,7 @@ npm run format:check # Prettier check
 ## Deployment & Neon DB Integration
 
 See [docs/vercel-neon-setup.md](docs/vercel-neon-setup.md) for the complete step-by-step walkthrough covering:
+
 - Vercel project provisioning, environment configuration, and caching strategy
 - How the RADiant validator API integrates with **Neon Postgres** (including all campaign, submission, round, evidence, and weight tables)
 - Least-privilege Neon SQL roles and why **not** to wire Vercel's default Neon Marketplace `neondb_owner` integration directly to the frontend

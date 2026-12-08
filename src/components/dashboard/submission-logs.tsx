@@ -48,12 +48,13 @@ export function SubmissionLogs({
         }
       } catch {
         if (active) {
-          setData((prev) =>
-            prev ?? {
-              available: false,
-              logs: [],
-              error: "Could not load build/qualification logs.",
-            }
+          setData(
+            (prev) =>
+              prev ?? {
+                available: false,
+                logs: [],
+                error: "Could not load build/qualification logs.",
+              }
           );
         }
       } finally {

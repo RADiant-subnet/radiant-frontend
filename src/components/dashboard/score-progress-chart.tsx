@@ -365,10 +365,7 @@ export function ScoreProgressChart({
           Winning score
         </span>
         <span className="inline-flex items-center gap-2">
-          <span
-            className="inline-block size-1.5 bg-secondary/40"
-            aria-hidden
-          />
+          <span className="inline-block size-1.5 bg-secondary/40" aria-hidden />
           Other entries
         </span>
         <span className="inline-flex items-center gap-2">

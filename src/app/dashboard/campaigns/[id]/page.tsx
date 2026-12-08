@@ -88,13 +88,7 @@ export async function generateMetadata({
   };
 }
 
-async function CampaignBody({
-  id,
-  query,
-}: {
-  id: string;
-  query: PageQuery;
-}) {
+async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
   let campaign;
   try {
     campaign = await getCampaign(id);

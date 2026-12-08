@@ -1,14 +1,17 @@
 import "server-only";
 
 import { apiFetch, apiFetchRaw } from "@/lib/api/client";
+import { isNotFound } from "@/lib/api/errors";
 import {
   apiMocksEnabled,
   mockGetCampaign,
   mockGetCampaignLeader,
+  mockGetCampaignSubmissionDetail,
   mockGetHealth,
   mockGetInfo,
   mockGetLeaderHistory,
   mockGetRound,
+  mockGetRoundByOrdinal,
   mockGetRoundEntryReport,
   mockGetRoundEvidence,
   mockGetScoreProgress,
@@ -24,6 +27,7 @@ import {
   parseCampaign,
   parseCampaignLeader,
   parseCampaigns,
+  parseCampaignSubmissionDetail,
   parseHealth,
   parseInfo,
   parseLeaderHistory,
@@ -41,6 +45,7 @@ import {
 import type {
   Campaign,
   CampaignLeader,
+  CampaignSubmissionDetail,
   HealthResponse,
   InfoResponse,
   LeaderHistoryResponse,
@@ -118,7 +123,7 @@ export async function getCampaignLeader(
 
 export async function getLeaderHistory(
   campaignId: string,
-  opts?: { limit?: number }
+  opts?: { limit?: number; beforeId?: number; maxId?: number }
 ): Promise<LeaderHistoryResponse> {
   if (apiMocksEnabled()) return mockGetLeaderHistory(campaignId);
   const data = await apiFetch<unknown>(
@@ -126,7 +131,11 @@ export async function getLeaderHistory(
     {
       revalidate: SHORT_REVALIDATE,
       tags: ["leader-history", `campaign-leader-history:${campaignId}`],
-      searchParams: { limit: opts?.limit ?? 50 },
+      searchParams: {
+        limit: opts?.limit ?? 50,
+        before_id: opts?.beforeId,
+        max_id: opts?.maxId,
+      },
     }
   );
   return parseLeaderHistory(data, campaignId);
@@ -218,6 +227,31 @@ export async function getSubmissionLookup(
   return parseSubmissionLookup(data);
 }
 
+/**
+ * Campaign-scoped 1-hop submission detail (`GET /v1/campaigns/{id}/submissions/{sha256}`).
+ */
+export async function getCampaignSubmission(
+  campaignId: string,
+  sha256: string,
+  opts?: { timeoutMs?: number }
+): Promise<CampaignSubmissionDetail> {
+  if (apiMocksEnabled()) {
+    return mockGetCampaignSubmissionDetail(campaignId, sha256);
+  }
+  const data = await apiFetch<unknown>(
+    `/v1/campaigns/${encodeURIComponent(campaignId)}/submissions/${encodeURIComponent(sha256)}`,
+    {
+      timeoutMs: opts?.timeoutMs,
+      revalidate: LIVE_REVALIDATE,
+      tags: ["submissions", `submission:${campaignId}:${sha256}`],
+    }
+  );
+  return parseCampaignSubmissionDetail(data, {
+    campaign_id: campaignId,
+    sha256,
+  });
+}
+
 export async function getSubmissionLogs(
   sha256: string
 ): Promise<SubmissionLogsResponse> {
@@ -284,24 +318,27 @@ export async function getRounds(
   });
 }
 
-const ROUND_LOOKUP_LIMIT = 100;
-
+/**
+ * Direct 1-hop round scorecard lookup by campaign and 1-based ordinal
+ * (`GET /v1/campaigns/{campaign_id}/rounds/{round_ordinal}`).
+ */
 export async function getRoundByOrdinal(
   campaignId: string,
   ordinal: number
 ): Promise<RoundDetail | null> {
-  let offset = 0;
-
-  for (;;) {
-    const page = await getRounds(campaignId, {
-      limit: ROUND_LOOKUP_LIMIT,
-      offset,
-    });
-    const match = page.rounds.find((row) => row.round_ordinal === ordinal);
-    if (match) return getRound(match.round_id);
-
-    offset += page.rounds.length;
-    if (page.rounds.length === 0 || offset >= page.total) return null;
+  if (apiMocksEnabled()) return mockGetRoundByOrdinal(campaignId, ordinal);
+  try {
+    const data = await apiFetch<unknown>(
+      `/v1/campaigns/${encodeURIComponent(campaignId)}/rounds/${encodeURIComponent(String(ordinal))}`,
+      {
+        revalidate: LIVE_REVALIDATE,
+        tags: ["rounds", `campaign-round:${campaignId}:${ordinal}`],
+      }
+    );
+    return parseRoundDetail(data);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
   }
 }
 
@@ -332,7 +369,9 @@ export async function getRoundEntryReport(
   return parseRoundEntryReport(data);
 }
 
-export async function getRoundEvidence(roundId: number): Promise<RoundEvidence> {
+export async function getRoundEvidence(
+  roundId: number
+): Promise<RoundEvidence> {
   if (apiMocksEnabled()) return mockGetRoundEvidence(roundId);
   const data = await apiFetch<unknown>(
     `/v1/rounds/${encodeURIComponent(String(roundId))}/evidence`,

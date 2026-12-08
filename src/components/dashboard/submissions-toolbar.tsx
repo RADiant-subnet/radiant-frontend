@@ -105,9 +105,7 @@ export function SubmissionsToolbar({
         Sort
         <select
           value={sort}
-          onChange={(e) =>
-            pushNext({ sort: e.target.value as SubmissionSort })
-          }
+          onChange={(e) => pushNext({ sort: e.target.value as SubmissionSort })}
           className="border border-border bg-background px-2.5 py-1.5 font-mono text-body text-foreground outline-none focus:border-accent"
         >
           <option value="newest">Newest</option>

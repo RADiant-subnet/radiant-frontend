@@ -2,7 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { CheckCircle2, ShieldCheck, Sliders, Target } from "lucide-react";
-import { Panel, PanelRow, StatStrip, StatTile } from "@/components/dashboard/panel";
+import {
+  Panel,
+  PanelRow,
+  StatStrip,
+  StatTile,
+} from "@/components/dashboard/panel";
 import { auditRoundEntry } from "@/lib/api/audit-math";
 import { formatPercent, formatScore, truncateMiddle } from "@/lib/api/format";
 import type { RoundEvidence } from "@/lib/api/types";
@@ -86,7 +91,10 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
 
         <label className="ml-auto flex items-center gap-3 font-mono text-caption uppercase tracking-caps text-muted">
           <Sliders className="size-3.5" aria-hidden />
-          Threshold: <span className="text-foreground tabular-nums">{threshold.toFixed(2)}</span>
+          Threshold:{" "}
+          <span className="text-foreground tabular-nums">
+            {threshold.toFixed(2)}
+          </span>
           <input
             type="range"
             min={0.05}
@@ -108,7 +116,10 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
         </label>
       </div>
 
-      <StatStrip label="In-browser verification" className="grid-cols-2 lg:grid-cols-4">
+      <StatStrip
+        label="In-browser verification"
+        className="grid-cols-2 lg:grid-cols-4"
+      >
         <StatTile
           icon={ShieldCheck}
           label="Client Recomputed Q"

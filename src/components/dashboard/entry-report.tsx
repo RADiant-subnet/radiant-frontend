@@ -15,13 +15,18 @@ import type { RoundEntryReport } from "@/lib/api/types";
 
 export function EntryReportStats({ report }: { report: RoundEntryReport }) {
   return (
-    <StatStrip label="Entry score summary" className="grid-cols-2 lg:grid-cols-4">
+    <StatStrip
+      label="Entry score summary"
+      className="grid-cols-2 lg:grid-cols-4"
+    >
       <StatTile
         icon={Target}
         label="Final Score"
         value={
           <span className="tabular-nums">
-            {report.final_score !== null ? formatScore(report.final_score) : "—"}
+            {report.final_score !== null
+              ? formatScore(report.final_score)
+              : "—"}
           </span>
         }
         hint={
@@ -47,7 +52,9 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
         label="Speed (S)"
         value={
           <span className="tabular-nums">
-            {report.speed_score !== null ? formatScore(report.speed_score) : "—"}
+            {report.speed_score !== null
+              ? formatScore(report.speed_score)
+              : "—"}
           </span>
         }
         hint={
@@ -174,10 +181,7 @@ export function EntryPerLabelTable({ report }: { report: RoundEntryReport }) {
             </thead>
             <tbody className="divide-y divide-border">
               {entries.map(([label, m]) => (
-                <tr
-                  key={label}
-                  className={m.included ? "" : "opacity-60"}
-                >
+                <tr key={label} className={m.included ? "" : "opacity-60"}>
                   <td className="px-4 py-3 whitespace-nowrap text-foreground">
                     {label}
                     {!m.included ? (

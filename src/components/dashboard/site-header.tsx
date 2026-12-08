@@ -37,9 +37,7 @@ export function SiteHeader({
         {networkLabel ? (
           <span className="inline-flex items-center gap-2 border border-border px-2.5 py-0.5 font-mono text-caption uppercase tracking-caps text-secondary">
             <span
-              className={`size-1.5 ${
-                health?.ok ? "bg-accent" : "bg-rust"
-              }`}
+              className={`size-1.5 ${health?.ok ? "bg-accent" : "bg-rust"}`}
               aria-hidden
             />
             {networkLabel}

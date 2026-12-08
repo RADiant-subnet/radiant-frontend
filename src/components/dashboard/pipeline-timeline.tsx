@@ -234,7 +234,9 @@ export function PipelineTimeline({
       {reasonCode || reasonDetail ? (
         <div className="bg-rust/5 px-4 py-4">
           <Eyebrow size="caption" tone="rust">
-            {infraFailed ? "Infrastructure Failure (Retryable)" : "Gate Failure"}
+            {infraFailed
+              ? "Infrastructure Failure (Retryable)"
+              : "Gate Failure"}
           </Eyebrow>
           {reasonCode ? (
             <p className="mt-2 font-mono text-body text-rust">{reasonCode}</p>

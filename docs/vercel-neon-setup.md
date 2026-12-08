@@ -55,32 +55,32 @@ In `RADiant-subnet`, `db/migrations/0001_initial.sql` through `0003_round_eviden
 
 ### Public-API Tables (Accessible to `radiant_api`)
 
-| Table / View | Used By Frontend Routes | Grants to `radiant_api` |
-| :--- | :--- | :--- |
-| `schema_migrations` | Header health dot (`GET /health`) | `SELECT` |
-| `campaigns` | `/dashboard`, `/dashboard/campaigns/[id]` (Manifest, fees, reveal policy) | `SELECT` |
-| `submissions` | Submissions table, Submission Inspector, Leader pin lookup | `SELECT` |
-| `submission_events` | Gate-by-gate Pipeline Timeline (`g0–g9` + round transitions) | `SELECT` |
-| `submission_logs` | Build & Qualification Log viewer (`build`, `qualification` only) | `SELECT` |
-| `intake_rejections` | Chain Intake Rejections panel on Submission Inspector | `SELECT` |
-| `registered_hotkeys` | Upload presign authorization check (`POST /v1/uploads/solution`) | `SELECT` |
-| `upload_authorizations` | Per-hotkey hourly upload cap (`10/hr`) | `SELECT, INSERT` |
-| `campaign_disqualifications` | Upload/intake disqualification checks | `SELECT` |
-| `rounds` | Rounds table, Round Scorecard, Score Progress chart | `SELECT` |
-| `round_entries` | Ranked contenders, Entry Report, Audit predictions | `SELECT` |
-| `round_evidence_items` *(VIEW)* | Settled-only Audit Explorer (`WHERE r.status = 'completed'`) | `SELECT` |
-| `leader_history` | Leaders tab crown timeline & active crown holder | `SELECT` |
-| `weight_sets` | `/dashboard/emissions` & campaign emission shares | `SELECT` |
+| Table / View                    | Used By Frontend Routes                                                   | Grants to `radiant_api` |
+| :------------------------------ | :------------------------------------------------------------------------ | :---------------------- |
+| `schema_migrations`             | Header health dot (`GET /health`)                                         | `SELECT`                |
+| `campaigns`                     | `/dashboard`, `/dashboard/campaigns/[id]` (Manifest, fees, reveal policy) | `SELECT`                |
+| `submissions`                   | Submissions table, Submission Inspector, Leader pin lookup                | `SELECT`                |
+| `submission_events`             | Gate-by-gate Pipeline Timeline (`g0–g9` + round transitions)              | `SELECT`                |
+| `submission_logs`               | Build & Qualification Log viewer (`build`, `qualification` only)          | `SELECT`                |
+| `intake_rejections`             | Chain Intake Rejections panel on Submission Inspector                     | `SELECT`                |
+| `registered_hotkeys`            | Upload presign authorization check (`POST /v1/uploads/solution`)          | `SELECT`                |
+| `upload_authorizations`         | Per-hotkey hourly upload cap (`10/hr`)                                    | `SELECT, INSERT`        |
+| `campaign_disqualifications`    | Upload/intake disqualification checks                                     | `SELECT`                |
+| `rounds`                        | Rounds table, Round Scorecard, Score Progress chart                       | `SELECT`                |
+| `round_entries`                 | Ranked contenders, Entry Report, Audit predictions                        | `SELECT`                |
+| `round_evidence_items` _(VIEW)_ | Settled-only Audit Explorer (`WHERE r.status = 'completed'`)              | `SELECT`                |
+| `leader_history`                | Leaders tab crown timeline & active crown holder                          | `SELECT`                |
+| `weight_sets`                   | `/dashboard/emissions` & campaign emission shares                         | `SELECT`                |
 
 ### Confidential Evaluation Tables (**NO Access** for `radiant_api` or Frontend)
 
-| Table | Contains | Permitted Role(s) |
-| :--- | :--- | :--- |
-| `round_data_draws` | Live DataHive draw seeds, listings, Modal volume names | `radiant_round_worker` only |
-| `round_data_items` | DataHive filenames, image/pixel hashes, clinical findings, live labels | `radiant_round_worker` only |
-| `seen_eval_images` | Seen evaluation image deduplication backstop | `radiant_round_worker` only |
-| `datahive_fetch_log` | DataHive API audit trail | `radiant_round_worker` only |
-| `datahive_breach_alerts` | Daily `/usage` discrepancy alerts | `radiant_round_worker` only |
+| Table                    | Contains                                                               | Permitted Role(s)           |
+| :----------------------- | :--------------------------------------------------------------------- | :-------------------------- |
+| `round_data_draws`       | Live DataHive draw seeds, listings, Modal volume names                 | `radiant_round_worker` only |
+| `round_data_items`       | DataHive filenames, image/pixel hashes, clinical findings, live labels | `radiant_round_worker` only |
+| `seen_eval_images`       | Seen evaluation image deduplication backstop                           | `radiant_round_worker` only |
+| `datahive_fetch_log`     | DataHive API audit trail                                               | `radiant_round_worker` only |
+| `datahive_breach_alerts` | Daily `/usage` discrepancy alerts                                      | `radiant_round_worker` only |
 
 ---
 
@@ -89,6 +89,7 @@ In `RADiant-subnet`, `db/migrations/0001_initial.sql` through `0003_round_eviden
 Follow these steps on the validator backend (`RADiant-subnet`) before connecting Vercel:
 
 ### Step 3.1 — Create the Neon Project & Branch
+
 1. Open the [Neon Console](https://console.neon.tech) and create a project (e.g. `radiant-subnet`, Postgres 17).
 2. Create or select your target branch (`production` for mainnet, or `testnet` / `r45-testnet` for SN292 testnet) and database `neondb`.
 3. Copy **both** connection hostnames from Neon Console → **Connection Details**:
@@ -96,6 +97,7 @@ Follow these steps on the validator backend (`RADiant-subnet`) before connecting
    - **Pooled (`-pooler.`):** `ep-<id>-pooler.<region>.aws.neon.tech` — required for all runtime services (`radiant-api`, `watcher`, `worker`, `round-worker`, `weights`).
 
 ### Step 3.2 — Run Migrations & Create Least-Privilege SQL Roles
+
 > **CRITICAL:** Do **NOT** create `radiant_api` or other service roles in the Neon Console or Neon REST API. Neon automatically grants `neon_superuser` to Console/API-created roles, which bypasses table-level `GRANT`/`REVOKE`. `db.migrate` actively rejects any role holding `neon_superuser`.
 
 On your validator host (or admin machine with `admin.env` holding the **direct** `neondb_owner` URL and generated 24-byte hex passwords):
@@ -118,6 +120,7 @@ python -m db.migrate --status
 Verify that all 3 migrations (`0001_initial`, `0002_draw_policy`, `0003_round_evidence_view`) are applied and that `radiant_api` was created with `NOSUPERUSER NOCREATEDB NOCREATEROLE`.
 
 ### Step 3.3 — Wire `radiant-api` to Neon's Pooled Endpoint & Seed a Campaign
+
 In `/etc/radiant/api.env` on the validator host (single-quote URLs containing `&`):
 
 ```bash
@@ -148,6 +151,7 @@ Confirm `/health` returns `{"ok": true, "migrations": 3}`.
 ## 4. Step-by-Step: Deploying `radiant-frontend` on Vercel
 
 ### Step 4.1 — Import the Repository in Vercel
+
 1. Go to [vercel.com/new](https://vercel.com/new) and connect the **RADiant-subnet** GitHub organization.
 2. Select **`RADiant-subnet/radiant-frontend`**.
 3. Framework Preset will auto-detect **Next.js**. Keep defaults:
@@ -157,19 +161,21 @@ Confirm `/health` returns `{"ok": true, "migrations": 3}`.
    - **Node.js Version:** `20.x` or `22.x`
 
 ### Step 4.2 — Configure Environment Variables in Vercel
+
 Under **Project Settings → Environment Variables**, configure:
 
-| Variable | Production Value | Preview Value |
-| :--- | :--- | :--- |
-| `RADIANT_API_URL` | `https://<RADIANT_API_SITE>` *(e.g. `https://api.phaosai.org`)* | Testnet API URL *(or leave placeholder with `RADIANT_USE_MOCKS=1`)* |
-| `RADIANT_PUBLIC_API_URL` | `https://<RADIANT_API_SITE>` | Testnet API URL |
-| `RADIANT_ARTIFACT_ALLOWED_HOSTS` | `s3.hippius.com` | `s3.hippius.com` |
-| `NEXT_PUBLIC_SITE_URL` | `https://<your-frontend-domain>` | *(leave unset or Vercel preview URL)* |
-| `RADIANT_USE_MOCKS` | **Do not set** *(unset / disabled)* | Optional: `1` if previewing UI before validator API is online |
+| Variable                         | Production Value                                                | Preview Value                                                       |
+| :------------------------------- | :-------------------------------------------------------------- | :------------------------------------------------------------------ |
+| `RADIANT_API_URL`                | `https://<RADIANT_API_SITE>` _(e.g. `https://api.phaosai.org`)_ | Testnet API URL _(or leave placeholder with `RADIANT_USE_MOCKS=1`)_ |
+| `RADIANT_PUBLIC_API_URL`         | `https://<RADIANT_API_SITE>`                                    | Testnet API URL                                                     |
+| `RADIANT_ARTIFACT_ALLOWED_HOSTS` | `s3.hippius.com`                                                | `s3.hippius.com`                                                    |
+| `NEXT_PUBLIC_SITE_URL`           | `https://<your-frontend-domain>`                                | _(leave unset or Vercel preview URL)_                               |
+| `RADIANT_USE_MOCKS`              | **Do not set** _(unset / disabled)_                             | Optional: `1` if previewing UI before validator API is online       |
 
 > **Security check:** Never prefix `RADIANT_API_URL` with `NEXT_PUBLIC_`. All API reads run inside Vercel Server Functions / Server Components (`import "server-only"` enforced at build time).
 
 ### Step 4.3 — Deploy & Attach Your Domain
+
 1. Click **Deploy** and confirm the build passes cleanly.
 2. In **Project Settings → Domains**, attach your frontend domain (e.g. `app.phaosai.org` or `dashboard.radiant.example`) and add the DNS `CNAME` / `A` record requested by Vercel.
 3. Verify the live deployment:
@@ -184,12 +190,14 @@ Under **Project Settings → Environment Variables**, configure:
 You may see a **"Neon"** integration option in Vercel's Storage / Marketplace tab. **Understand the security boundary before clicking Connect:**
 
 ### Do NOT Connect the Main Validator Database Using Vercel's Default Neon Integration
+
 - Clicking **Add Neon** in Vercel automatically creates/injects `DATABASE_URL` and `POSTGRES_URL` authenticated as **`neondb_owner`** (or a `neon_superuser` role).
 - That credential has full `SELECT/INSERT/UPDATE/DELETE/DDL` privileges on **`round_data_items`**, **`round_data_draws`**, **`campaigns`**, **`submissions`**, and every other table in `neondb`.
 - Giving the frontend web tier superuser credentials to the validator database violates RADiant's least-privilege boundary and risks exposing unsettled clinical ground-truth labels or pre-reveal private Hugging Face pins.
 - Likewise, do **not** put `radiant_readonly` into Vercel: `radiant_readonly` has `GRANT SELECT ON ALL TABLES IN SCHEMA public`, which also includes `round_data_items` and `round_data_draws`.
 
 ### Safe Pattern If You Later Add Direct Neon Usage in Vercel
+
 If you later add frontend-only features (such as user accounts, saved watchlists, or webhook/notification preferences) or want direct read-only Neon queries from Vercel:
 
 1. **For frontend-owned tables (recommended):** Provision a **separate Neon database** (e.g. `radiant_web`) or separate Neon project for the Vercel integration so frontend migrations and credentials are 100% isolated from the validator's `neondb`.
@@ -203,16 +211,17 @@ If you later add frontend-only features (such as user accounts, saved watchlists
 ## 6. Rate Limiting, Caching & Troubleshooting
 
 ### Validator Rate Limits vs. Vercel Traffic
+
 - `api/server.py` enforces **`180` read requests/min per client IP** (`RADIANT_API_RATE_LIMIT_READ_PER_MIN`) using Caddy's `X-Real-IP`.
 - Because Vercel Serverless Functions share regional egress IPs, `src/lib/api/endpoints.ts` caches slower-changing endpoints (`/health`, `/v1/info`, `/v1/campaigns`, `/v1/campaigns/:id`, `/v1/campaigns/:id/leader`, `/v1/campaigns/:id/leader-history`, `/v1/rounds/:id/evidence`, `/v1/weights`) with **`revalidate: 30`** (30 s Next.js Data Cache), while keeping live submission/round detail uncached (`revalidate: 0`) and polling every 10–15 s only while a browser tab is visible.
 - If high concurrent traffic from Vercel egress IPs ever hits HTTP `429`, either raise `RADIANT_API_RATE_LIMIT_READ_PER_MIN` in `/etc/radiant/api.env` or place a CDN/cache layer in front of read-only `/v1/*` routes.
 
 ### Common Issues
 
-| Symptom | Likely Cause | Fix |
-| :--- | :--- | :--- |
-| Dashboard shows **"Unavailable"** | `RADIANT_API_URL` unreachable from Vercel (e.g. still set to `127.0.0.1:8080` or validator Caddy port 443 closed) | Set `RADIANT_API_URL` in Vercel to the public `https://` Caddy domain and verify `curl -fsS https://<domain>/health` |
-| Header health dot is rust/red | Validator API `/health` returning `503` (Neon DB connection error) | Check `/etc/radiant/api.env` uses the `-pooler.` Neon URL with `?sslmode=require` and valid `radiant_api` password |
-| Score progress chart fails on an older validator | Validator running a commit prior to `GET /v1/campaigns/{id}/score-progress` | Pull latest `RADiant-subnet` on the validator host and `sudo systemctl restart radiant-api` |
-| Audit Explorer shows **"Evidence not published yet"** | Round status is `running` or `void` (`409 Conflict` is expected) | Wait until the round reaches `completed` status |
-| ZIP download returns `403` | Submission reveal delay has not elapsed yet | Wait for `eligible_at` and the validator worker's reveal sweep |
+| Symptom                                               | Likely Cause                                                                                                      | Fix                                                                                                                  |
+| :---------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| Dashboard shows **"Unavailable"**                     | `RADIANT_API_URL` unreachable from Vercel (e.g. still set to `127.0.0.1:8080` or validator Caddy port 443 closed) | Set `RADIANT_API_URL` in Vercel to the public `https://` Caddy domain and verify `curl -fsS https://<domain>/health` |
+| Header health dot is rust/red                         | Validator API `/health` returning `503` (Neon DB connection error)                                                | Check `/etc/radiant/api.env` uses the `-pooler.` Neon URL with `?sslmode=require` and valid `radiant_api` password   |
+| Score progress chart fails on an older validator      | Validator running a commit prior to `GET /v1/campaigns/{id}/score-progress`                                       | Pull latest `RADiant-subnet` on the validator host and `sudo systemctl restart radiant-api`                          |
+| Audit Explorer shows **"Evidence not published yet"** | Round status is `running` or `void` (`409 Conflict` is expected)                                                  | Wait until the round reaches `completed` status                                                                      |
+| ZIP download returns `403`                            | Submission reveal delay has not elapsed yet                                                                       | Wait for `eligible_at` and the validator worker's reveal sweep                                                       |

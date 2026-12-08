@@ -32,7 +32,10 @@ export function EmissionsView({
 
   return (
     <div className="space-y-8">
-      <StatStrip label="Emissions summary" className="grid-cols-2 lg:grid-cols-4">
+      <StatStrip
+        label="Emissions summary"
+        className="grid-cols-2 lg:grid-cols-4"
+      >
         <StatTile
           icon={Coins}
           label="Active Miner Emissions"

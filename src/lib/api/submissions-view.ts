@@ -32,9 +32,7 @@ export function parsePageSize(value: string | undefined): PageSize {
   return PAGE_SIZES.find((size) => size === n) ?? DEFAULT_PAGE_SIZE;
 }
 
-export function parseSubmissionSort(
-  value: string | undefined
-): SubmissionSort {
+export function parseSubmissionSort(value: string | undefined): SubmissionSort {
   return (
     SUBMISSION_SORTS.find((sort) => sort === value) ?? DEFAULT_SUBMISSION_SORT
   );
@@ -75,7 +73,8 @@ function compareRows(
     const qb = b.latest_quality ?? -Infinity;
     if (qb !== qa) return qb - qa;
   } else if (sort === "commit_desc") {
-    if (b.commit_block !== a.commit_block) return b.commit_block - a.commit_block;
+    if (b.commit_block !== a.commit_block)
+      return b.commit_block - a.commit_block;
   }
   return b.submission_id - a.submission_id;
 }

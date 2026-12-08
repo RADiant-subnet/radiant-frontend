@@ -83,10 +83,7 @@ async function ReportSections({
   return (
     <div className="space-y-8">
       <div className="flex items-start gap-4">
-        <BackLink
-          href={roundHref(campaignId, ordinal)}
-          label="Back to round"
-        />
+        <BackLink href={roundHref(campaignId, ordinal)} label="Back to round" />
         <div className="min-w-0 space-y-2">
           <h1 className="font-mono text-display-section font-medium leading-display tracking-tight text-foreground">
             Round {ordinal} Breakdown
