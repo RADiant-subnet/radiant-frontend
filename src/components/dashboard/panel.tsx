@@ -17,8 +17,11 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="border border-border">
-      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+    <section
+      aria-label={title}
+      className="border border-border bg-surface/35 backdrop-blur-xs"
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-surface/65 px-4 py-3">
         <div className="flex items-center gap-2">
           <Icon className="size-3.5 shrink-0 text-muted" aria-hidden />
           <h2 className="font-mono text-caption uppercase tracking-caps text-muted">
@@ -91,7 +94,7 @@ export function StatTile({
   children?: ReactNode;
 }) {
   return (
-    <div className="min-w-0 bg-background px-5 py-4">
+    <div className="min-w-0 bg-surface px-5 py-4">
       <div className="flex items-center gap-2">
         <Icon className="size-3.5 shrink-0 text-muted" aria-hidden />
         <p className="font-mono text-caption uppercase tracking-caps text-muted">

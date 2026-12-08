@@ -83,7 +83,8 @@ export function CampaignStats({
         label="Emission & fee"
         value={
           <span className="tabular-nums">
-            {formatPercent(campaign.manifest.emission_rule.start_weight, 1)} →{" "}
+            {formatPercent(campaign.manifest.emission_rule.start_weight, 1)}{" "}
+            <span className="text-gold">→</span>{" "}
             {formatPercent(campaign.manifest.emission_rule.floor_weight, 1)}
           </span>
         }

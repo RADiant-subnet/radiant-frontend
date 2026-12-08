@@ -44,7 +44,7 @@ export function EmissionsView({
           icon={Coins}
           label="Active Miner Emissions"
           value={
-            <span className="tabular-nums text-accent">
+            <span className="tabular-nums text-gold">
               {formatPercent(activeWeight, 2)}
             </span>
           }

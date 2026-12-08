@@ -86,7 +86,7 @@ function CampaignRow({
             {emissionShare !== null ? (
               <span className="text-muted tabular-nums">
                 emission{" "}
-                <span className="text-foreground">
+                <span className="text-gold">
                   {formatPercent(emissionShare, 2)}
                 </span>
               </span>

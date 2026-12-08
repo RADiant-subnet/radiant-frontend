@@ -282,7 +282,7 @@ export function CampaignLeaders({
                       <span
                         className={
                           item.event === "overtaken"
-                            ? "text-accent"
+                            ? "text-gold"
                             : item.event === "vacated"
                               ? "text-rust"
                               : "text-secondary"

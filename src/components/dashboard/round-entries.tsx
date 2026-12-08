@@ -51,14 +51,14 @@ export function RoundEntries({ round }: { round: RoundDetail }) {
                   <tr
                     key={entry.entry_id}
                     className={`transition-colors hover:bg-accent-dim/25 ${
-                      isWinner ? "bg-accent-dim/15" : ""
+                      isWinner ? "bg-gold-dim/15" : ""
                     }`}
                   >
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         {isWinner ? (
                           <Crown
-                            className="size-3.5 shrink-0 text-accent"
+                            className="size-3.5 shrink-0 text-gold"
                             aria-label="Round winner"
                           />
                         ) : null}

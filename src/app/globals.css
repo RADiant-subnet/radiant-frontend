@@ -1,15 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0f1013;
-  --foreground: #ece8df;
-  --secondary: #a8a396;
-  --muted: #9a958a;
-  --border: rgba(236, 232, 223, 0.1);
-  --border-strong: rgba(236, 232, 223, 0.18);
-  --accent: #3b78ff;
-  --accent-dim: rgba(59, 120, 255, 0.14);
-  --rust: #c47a4a;
+  --background: #08131f;
+  --surface: #10223a;
+  --foreground: #f2f7fc;
+  --secondary: #c3d0de;
+  --muted: #8da2b8;
+  --border: #29405a;
+  --border-strong: #49627c;
+  --accent: #3a9be8;
+  --accent-dim: rgba(58, 155, 232, 0.14);
+  --gold: #fdb022;
+  --gold-dim: rgba(253, 176, 34, 0.14);
+  --rust: #e06c65;
 
   --sans-stack:
     var(--font-dashboard-sans), system-ui, "Helvetica Neue", sans-serif;
@@ -19,6 +22,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --color-secondary: var(--secondary);
   --color-muted: var(--muted);
@@ -26,6 +30,8 @@
   --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
   --color-accent-dim: var(--accent-dim);
+  --color-gold: var(--gold);
+  --color-gold-dim: var(--gold-dim);
   --color-rust: var(--rust);
   --font-sans: var(--sans-stack);
   --font-mono: var(--mono-stack);
@@ -103,10 +109,10 @@ body {
 
 .bg-blueprint {
   background-image:
-    linear-gradient(to right, rgba(236, 232, 223, 0.026) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(236, 232, 223, 0.026) 1px, transparent 1px),
-    linear-gradient(to right, rgba(236, 232, 223, 0.016) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(236, 232, 223, 0.016) 1px, transparent 1px);
+    linear-gradient(to right, rgba(141, 162, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(141, 162, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(141, 162, 184, 0.024) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(141, 162, 184, 0.024) 1px, transparent 1px);
   background-size:
     96px 96px,
     96px 96px,

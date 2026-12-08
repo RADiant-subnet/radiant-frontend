@@ -92,7 +92,7 @@ export function RoundsTable({
                       {round.void_reason ?? "void"}
                     </span>
                   ) : round.overtaken ? (
-                    <span className="inline-flex items-center gap-1.5 text-accent">
+                    <span className="inline-flex items-center gap-1.5 text-gold">
                       <Crown className="size-3.5" aria-hidden />
                       Overtaken
                     </span>
