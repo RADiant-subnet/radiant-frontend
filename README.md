@@ -1,6 +1,6 @@
 # RADiant Frontend
 
-Public dashboard for the **RADiant** Bittensor chest X-ray classification subnet (`RADiant-subnet`). Built with Next.js 16 (App Router), React 19, and Tailwind CSS v4, adapted from the `/dashboard` architecture of `pareton-frontend-reveal` and wired to the RADiant validator HTTP API (`docs/api-reference.md`).
+Public dashboard for the **RADiant** Bittensor chest X-ray classification subnet (`RADiant-subnet`). Built with Next.js 16 (App Router), React 19, and Tailwind CSS v4, wired to the RADiant validator HTTP API (`docs/api-reference.md`).
 
 ## Routes
 
