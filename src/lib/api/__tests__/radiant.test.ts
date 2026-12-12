@@ -11,6 +11,7 @@ import {
   mockGetCampaignSubmissionDetail,
   mockGetRoundByOrdinal,
   mockGetRoundEvidence,
+  mockGetRoundEvidenceByOrdinal,
   mockListRounds,
   mockListSubmissions,
 } from "@/lib/api/mocks";
@@ -278,7 +279,8 @@ describe("mock fixture integrity", () => {
     for (const ordinal of [1, 2, 3]) {
       const round = mockGetRoundByOrdinal(campaignId, ordinal);
       expect(round).not.toBeNull();
-      const evidence = mockGetRoundEvidence(round!.round_id);
+      const evidence = mockGetRoundEvidenceByOrdinal(campaignId, ordinal);
+      expect(evidence).toEqual(mockGetRoundEvidence(round!.round_id));
       expect(evidence.items).toHaveLength(100);
       expect(evidence.round_ordinal).toBe(ordinal);
 
@@ -300,5 +302,11 @@ describe("mock fixture integrity", () => {
     const r3 = mockGetRoundByOrdinal(campaignId, 3)!;
     expect(r2.overtaken).toBe(false);
     expect(r2.seed_block).not.toBe(r3.seed_block);
+
+    expect(() => mockGetRoundEvidenceByOrdinal(campaignId, 0)).toThrow(/404/);
+    expect(() => mockGetRoundEvidenceByOrdinal(campaignId, 99)).toThrow(/404/);
+    expect(() => mockGetRoundEvidenceByOrdinal("no-such-campaign", 1)).toThrow(
+      /404/
+    );
   });
 });
