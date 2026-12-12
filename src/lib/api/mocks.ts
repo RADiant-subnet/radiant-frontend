@@ -851,6 +851,29 @@ export function mockGetRoundEvidence(roundId: number): RoundEvidence {
   });
 }
 
+export function mockGetRoundEvidenceByOrdinal(
+  campaignId: string,
+  ordinal: number
+): RoundEvidence {
+  mockGetCampaign(campaignId);
+  const path = `/v1/campaigns/${campaignId}/rounds/${ordinal}/evidence`;
+  if (ordinal < 1) {
+    throw new ApiError({ status: 404, path, detail: "no such round" });
+  }
+  const match = MOCK_ROUNDS.find((r) => r.detail.round_ordinal === ordinal);
+  if (!match) {
+    throw new ApiError({ status: 404, path, detail: "no such round" });
+  }
+  if (match.detail.status !== "completed") {
+    throw new ApiError({
+      status: 409,
+      path,
+      detail: `round evidence is only published for completed rounds (status=${match.detail.status})`,
+    });
+  }
+  return match.evidence;
+}
+
 export function mockListSubmissions(
   campaignId: string,
   opts?: { limit?: number; offset?: number; hotkey?: string; state?: string }

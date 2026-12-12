@@ -14,6 +14,7 @@ import {
   mockGetRoundByOrdinal,
   mockGetRoundEntryReport,
   mockGetRoundEvidence,
+  mockGetRoundEvidenceByOrdinal,
   mockGetScoreProgress,
   mockGetSolutionReveal,
   mockGetSubmissionLogs,
@@ -367,6 +368,27 @@ export async function getRoundEntryReport(
     }
   );
   return parseRoundEntryReport(data);
+}
+
+/**
+ * Direct 1-hop settled round evidence lookup by campaign and 1-based ordinal
+ * (`GET /v1/campaigns/{campaign_id}/rounds/{round_ordinal}/evidence`).
+ */
+export async function getRoundEvidenceByOrdinal(
+  campaignId: string,
+  ordinal: number
+): Promise<RoundEvidence> {
+  if (apiMocksEnabled()) {
+    return mockGetRoundEvidenceByOrdinal(campaignId, ordinal);
+  }
+  const data = await apiFetch<unknown>(
+    `/v1/campaigns/${encodeURIComponent(campaignId)}/rounds/${encodeURIComponent(String(ordinal))}/evidence`,
+    {
+      revalidate: SHORT_REVALIDATE,
+      tags: ["evidence", `campaign-round-evidence:${campaignId}:${ordinal}`],
+    }
+  );
+  return parseRoundEvidence(data);
 }
 
 export async function getRoundEvidence(

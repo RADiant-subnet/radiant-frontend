@@ -6,8 +6,13 @@ import { AuditExplorer } from "@/components/dashboard/audit-explorer";
 import { BackLink } from "@/components/dashboard/back-link";
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getRoundByOrdinal, getRoundEvidence } from "@/lib/api/endpoints";
-import { isConflict, isNotFound, isUnavailable } from "@/lib/api/errors";
+import { getRoundEvidenceByOrdinal } from "@/lib/api/endpoints";
+import {
+  ApiError,
+  isConflict,
+  isNotFound,
+  isUnavailable,
+} from "@/lib/api/errors";
 import { parseRoundOrdinal, roundHref } from "@/lib/routes";
 
 type PageProps = {
@@ -33,38 +38,30 @@ async function AuditSections({
   campaignId: string;
   ordinal: number;
 }) {
-  let round;
-  try {
-    round = await getRoundByOrdinal(campaignId, ordinal);
-    if (!round) notFound();
-  } catch (error) {
-    if (isNotFound(error)) notFound();
-    return (
-      <SectionUnavailable
-        message={
-          isUnavailable(error)
-            ? "Round audit evidence is temporarily unavailable."
-            : "Could not load this round."
-        }
-      />
-    );
-  }
-
   let evidence = null;
   let evidenceError: unknown = null;
   try {
-    evidence = await getRoundEvidence(round.round_id);
+    evidence = await getRoundEvidenceByOrdinal(campaignId, ordinal);
   } catch (error) {
     evidenceError = error;
   }
 
   if (evidenceError || !evidence) {
     if (isConflict(evidenceError)) {
+      const statusMatch =
+        evidenceError instanceof ApiError &&
+        typeof evidenceError.detail === "string"
+          ? /\(status=([a-z0-9_]+)\)/i.exec(evidenceError.detail)?.[1]
+          : null;
       return (
         <EmptyState
           tone="accent"
           title="Evidence not published yet"
-          message={`Round ${ordinal} has status "${round.status}". Audit evidence (opaque item IDs, true labels, and 3-decimal predictions) is only published once a round reaches completed status.`}
+          message={
+            statusMatch
+              ? `Round ${ordinal} has status "${statusMatch}". Audit evidence (opaque item IDs, true labels, and 3-decimal predictions) is only published once a round reaches completed status.`
+              : `Round ${ordinal} is not completed yet. Audit evidence (opaque item IDs, true labels, and 3-decimal predictions) is only published once a round reaches completed status.`
+          }
         />
       );
     }
