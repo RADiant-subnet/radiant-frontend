@@ -71,7 +71,7 @@ export function SiteNav() {
       </nav>
 
       <Link
-        href="https://github.com/RADiant-subnet"
+        href="https://github.com/RADiant-subnet/RADiant-subnet"
         target="_blank"
         rel="noopener noreferrer"
         className="hidden items-center gap-1 rounded-full border border-border bg-surface/60 px-3 py-1.5 text-body-sm font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:inline-flex"
