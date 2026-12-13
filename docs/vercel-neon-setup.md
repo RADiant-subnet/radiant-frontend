@@ -91,7 +91,7 @@ Follow these steps on the validator backend (`RADiant-subnet`) before connecting
 ### Step 3.1 — Create the Neon Project & Branch
 
 1. Open the [Neon Console](https://console.neon.tech) and create a project (e.g. `radiant-subnet`, Postgres 17).
-2. Create or select your target branch (`production` for mainnet, or `testnet` / `r45-testnet` for SN292 testnet) and database `neondb`.
+2. Create or select your target branch (`production` for mainnet, or `testnet` / `r45-testnet` for SN706 testnet) and database `neondb`.
 3. Copy **both** connection hostnames from Neon Console → **Connection Details**:
    - **Direct (unpooled):** `ep-<id>.<region>.aws.neon.tech` — required **only** for `python -m db.migrate` (uses session-level `pg_advisory_lock`).
    - **Pooled (`-pooler.`):** `ep-<id>-pooler.<region>.aws.neon.tech` — required for all runtime services (`radiant-api`, `watcher`, `worker`, `round-worker`, `weights`).
@@ -179,7 +179,7 @@ Under **Project Settings → Environment Variables**, configure:
 1. Click **Deploy** and confirm the build passes cleanly.
 2. In **Project Settings → Domains**, attach your frontend domain (e.g. `app.phaosai.org` or `dashboard.radiant.example`) and add the DNS `CNAME` / `A` record requested by Vercel.
 3. Verify the live deployment:
-   - Open `https://<your-domain>/dashboard` — confirm the header displays the network badge (`Testnet · SN292` or `Mainnet · SN<uid>`) with an active blue status dot (`health.ok === true`).
+   - Open `https://<your-domain>/dashboard` — confirm the header displays the network badge (`Testnet · SN706` or `Mainnet · SN<uid>`) with an active blue status dot (`health.ok === true`).
    - Open a campaign, check all 4 tabs (`Rounds`, `Submissions`, `Manifest`, `Leaders`), and verify `/dashboard/emissions`.
    - Open a completed round and click **Audit Explorer** to confirm live in-browser score verification against `/v1/rounds/{id}/evidence`.
 

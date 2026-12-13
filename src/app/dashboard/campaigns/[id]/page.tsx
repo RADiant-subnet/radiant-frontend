@@ -128,7 +128,7 @@ async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
 
   const feeCurrency = info?.fee_currency ?? "TAO";
   const network = info?.network ?? "test";
-  const netuid = info?.netuid ?? 292;
+  const netuid = info?.netuid ?? 706;
 
   const filteredSubsTotal = subsResult.ok
     ? buildSubmissionsView(subsResult.data.rows, {

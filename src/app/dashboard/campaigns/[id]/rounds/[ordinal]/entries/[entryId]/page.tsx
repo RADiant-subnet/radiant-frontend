@@ -77,7 +77,7 @@ async function ReportSections({
 
   const info = await getInfo().catch(() => null);
   const network = info?.network ?? "test";
-  const netuid = info?.netuid ?? 292;
+  const netuid = info?.netuid ?? 706;
 
   return (
     <div className="space-y-7">
