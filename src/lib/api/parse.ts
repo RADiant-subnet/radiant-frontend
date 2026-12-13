@@ -98,7 +98,7 @@ export function parseInfo(raw: unknown): InfoResponse {
         : "TAO";
   return {
     network,
-    netuid: asNumber(obj.netuid, network === "test" ? 292 : 0),
+    netuid: asNumber(obj.netuid, network === "test" ? 706 : 0),
     sdk_versions: asStringArray(obj.sdk_versions),
     fee_currency: feeCurrency,
   };

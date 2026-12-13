@@ -633,7 +633,7 @@ export function mockGetHealth(): HealthResponse {
 export function mockGetInfo(): InfoResponse {
   return {
     network: "test",
-    netuid: 292,
+    netuid: 706,
     sdk_versions: ["1.0.0"],
     fee_currency: "testTAO",
   };

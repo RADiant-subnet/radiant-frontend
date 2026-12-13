@@ -59,7 +59,7 @@ async function EmissionsContent() {
       weights={payload.weights}
       campaigns={payload.campaigns}
       network={payload.info?.network ?? "test"}
-      netuid={payload.info?.netuid ?? 292}
+      netuid={payload.info?.netuid ?? 706}
     />
   );
 }

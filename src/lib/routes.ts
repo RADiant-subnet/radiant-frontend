@@ -185,7 +185,7 @@ export function decodeSubmissionHash(param: string): string {
 export function minerExplorerHref(
   hotkey: string,
   network: NetworkName = "test",
-  netuid = 292
+  netuid = 706
 ): string | null {
   if (network === "local") return null;
   if (network === "test") {

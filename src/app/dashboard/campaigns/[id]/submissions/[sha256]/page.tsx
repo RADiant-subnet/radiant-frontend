@@ -154,7 +154,7 @@ async function SubmissionSections({
           record={record}
           solution={solution}
           network={info?.network ?? "test"}
-          netuid={info?.netuid ?? 292}
+          netuid={info?.netuid ?? 706}
         />
       </div>
 
