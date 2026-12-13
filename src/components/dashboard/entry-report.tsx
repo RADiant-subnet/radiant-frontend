@@ -231,13 +231,25 @@ export function EntryPerLabelTable({ report }: { report: RoundEntryReport }) {
   );
 }
 
+function formatRam(memoryMib: number | null | undefined): string {
+  if (memoryMib === null || memoryMib === undefined) return "—";
+  return memoryMib % 1024 === 0
+    ? `${memoryMib / 1024} GiB`
+    : `${memoryMib} MiB`;
+}
+
 export function EntryExecutionPanel({ report }: { report: RoundEntryReport }) {
+  const cpuRamSummary =
+    report.cpus_requested != null || report.memory_mib_requested != null
+      ? `${report.cpus_requested ?? "—"} core${report.cpus_requested === 1 ? "" : "s"} · ${formatRam(report.memory_mib_requested)}`
+      : "—";
+
   return (
     <Panel
       icon={Cpu}
       tone="neutral"
       title="Sandbox Timing & Hardware"
-      bodyClassName="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0"
+      bodyClassName="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-5 [&>*]:min-w-0"
     >
       <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
         <p className="text-label font-semibold tracking-label text-muted uppercase">
@@ -245,6 +257,14 @@ export function EntryExecutionPanel({ report }: { report: RoundEntryReport }) {
         </p>
         <p className="mt-1.5 font-mono text-body-sm text-secondary">
           {report.gpu_requested} / {report.gpu_observed ?? "—"}
+        </p>
+      </div>
+      <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">
+        <p className="text-label font-semibold tracking-label text-muted uppercase">
+          CPU / RAM Requested
+        </p>
+        <p className="mt-1.5 font-mono text-body-sm tabular-nums text-secondary">
+          {cpuRamSummary}
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">

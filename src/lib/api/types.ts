@@ -224,6 +224,8 @@ export type RoundEntry = {
   reason_code: string | null;
   gpu_requested: string;
   gpu_observed: string | null;
+  cpus_requested?: number | null;
+  memory_mib_requested?: number | null;
   host_load_s: number | null;
   host_eval_s: number | null;
   sandbox_wall_s: number | null;
@@ -351,6 +353,8 @@ export type SubmissionRow = {
   code_sha256: string | null;
   state: string;
   gpu: string | null;
+  cpus?: number | null;
+  memory_mib?: number | null;
   commit_block: number;
   reason_code: string | null;
   revealed: boolean;
@@ -384,6 +388,8 @@ export type SubmissionRoundEntry = {
   reason_code: string | null;
   gpu_requested: string;
   gpu_observed: string | null;
+  cpus_requested?: number | null;
+  memory_mib_requested?: number | null;
   host_load_s: number | null;
   host_eval_s: number | null;
   sandbox_wall_s: number | null;
@@ -404,6 +410,8 @@ export type SubmissionRecord = {
   hotkey: string;
   code_sha256: string | null;
   gpu: string | null;
+  cpus?: number | null;
+  memory_mib?: number | null;
   size_bytes: number | null;
   state: string;
   commit_block: number;

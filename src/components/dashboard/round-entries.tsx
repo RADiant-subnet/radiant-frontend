@@ -91,7 +91,21 @@ export function RoundEntries({ round }: { round: RoundDetail }) {
                       ) : null}
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap text-secondary">
-                      {entry.gpu_observed ?? entry.gpu_requested}
+                      <span>{entry.gpu_observed ?? entry.gpu_requested}</span>
+                      {entry.cpus_requested != null ||
+                      entry.memory_mib_requested != null ? (
+                        <p className="mt-0.5 text-label text-muted">
+                          {entry.cpus_requested != null
+                            ? `${entry.cpus_requested}c`
+                            : "—"}
+                          {" · "}
+                          {entry.memory_mib_requested != null
+                            ? entry.memory_mib_requested % 1024 === 0
+                              ? `${entry.memory_mib_requested / 1024} GiB`
+                              : `${entry.memory_mib_requested} MiB`
+                            : "—"}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                       {entry.quality_score !== null
