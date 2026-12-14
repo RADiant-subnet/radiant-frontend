@@ -6,7 +6,12 @@ import {
   confusionAtThreshold,
   qualityCurve,
 } from "@/lib/api/audit-math";
-import { formatScore } from "@/lib/api/format";
+import {
+  formatAllowedGpus,
+  formatRoundEntryGpu,
+  formatScore,
+  formatSubmissionGpu,
+} from "@/lib/api/format";
 import {
   mockGetCampaignSubmissionDetail,
   mockGetRoundByOrdinal,
@@ -19,6 +24,7 @@ import {
   parseCampaign,
   parseCampaignSubmissionDetail,
   parseLeaderHistory,
+  parseRoundDetail,
   parseRoundsPage,
   parseScoreProgress,
   parseSubmissionLookup,
@@ -198,6 +204,71 @@ describe("parsers", () => {
     );
     expect(csub.submission?.submission_id).toBe(42);
   });
+
+  it("parses CPU-only campaigns and null-GPU round entries", () => {
+    const camp = parseCampaign({
+      campaign_id: "cpu-only-01",
+      title: "CPU Only",
+      status: "open",
+      manifest_hash: "sha256:" + "2".repeat(64),
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "cpu-only-01",
+        labels: ["tuberculosis"],
+        hardware: { allowed_gpus: null, max_cpus: 8, max_memory_mib: 16384 },
+      },
+      labels: ["tuberculosis"],
+      allowed_gpus: null,
+      submission_fee: { amount_tao: "0.01", recipient: "5A" },
+      submission_fee_history: [],
+      visibility: { mode: "public_after_reveal" },
+      created_at: "2026-12-01T00:00:00+00:00",
+      updated_at: "2026-12-01T00:00:00+00:00",
+    });
+    expect(camp.allowed_gpus).toBeNull();
+    expect(camp.manifest.hardware.allowed_gpus).toBeNull();
+    expect(formatAllowedGpus(camp.allowed_gpus)).toBe("CPU only");
+    expect(formatAllowedGpus(["L40S", "T4"])).toBe("L40S · T4");
+    expect(formatAllowedGpus([])).toBe("—");
+
+    const round = parseRoundDetail({
+      round_id: 7,
+      campaign_id: "testnet-cxr-01",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 100,
+      entries: [
+        {
+          entry_id: 1,
+          round_id: 7,
+          submission_id: 5,
+          sha256: "sha256:" + "3".repeat(64),
+          hotkey: "5AAA",
+          role: "challenger",
+          status: "scored",
+          gpu_requested: null,
+          gpu_observed: null,
+          cpus_requested: 2,
+          memory_mib_requested: 2048,
+        },
+      ],
+    });
+    expect(round.entries[0].gpu_requested).toBeNull();
+    expect(round.entries[0].gpu_observed).toBeNull();
+    expect(formatRoundEntryGpu(round.entries[0])).toBe("CPU only");
+    expect(
+      formatRoundEntryGpu({ gpu_requested: "T4", gpu_observed: "T4" })
+    ).toBe("T4");
+    expect(formatSubmissionGpu({ gpu: null, cpus: 2, memory_mib: 2048 })).toBe(
+      "CPU only"
+    );
+    expect(
+      formatSubmissionGpu({ gpu: null, cpus: null, memory_mib: null })
+    ).toBe("—");
+    expect(
+      formatSubmissionGpu({ gpu: "L40S", cpus: 2, memory_mib: 2048 })
+    ).toBe("L40S");
+  });
 });
 
 describe("routes and submissions view", () => {
@@ -257,6 +328,32 @@ describe("routes and submissions view", () => {
     );
     expect(view.total).toBe(2);
     expect(view.rows[0].submission_id).toBe(2);
+
+    const cpuView = buildSubmissionsView(
+      [
+        {
+          submission_id: 3,
+          hotkey: "5CCC",
+          sha256: "sha256:" + "e".repeat(64),
+          code_sha256: "sha256:" + "f".repeat(64),
+          state: "queued",
+          gpu: null,
+          cpus: 2,
+          memory_mib: 2048,
+          commit_block: 110,
+          reason_code: null,
+          revealed: false,
+          latest_round_id: null,
+          latest_score: null,
+          latest_quality: null,
+          created_at: "2026-12-01T04:00:00+00:00",
+          updated_at: "2026-12-01T04:00:00+00:00",
+        },
+      ],
+      { page: 1, size: 10, sort: "newest", outcome: "all", search: "cpu" }
+    );
+    expect(cpuView.total).toBe(1);
+    expect(cpuView.rows[0].submission_id).toBe(3);
   });
 
   it("formats tabular scores to uniform 4 decimals", () => {

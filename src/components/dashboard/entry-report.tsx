@@ -256,7 +256,9 @@ export function EntryExecutionPanel({ report }: { report: RoundEntryReport }) {
           GPU Requested / Observed
         </p>
         <p className="mt-1.5 font-mono text-body-sm text-secondary">
-          {report.gpu_requested} / {report.gpu_observed ?? "—"}
+          {report.gpu_requested === null && report.gpu_observed === null
+            ? "CPU only"
+            : `${report.gpu_requested ?? "CPU only"} / ${report.gpu_observed ?? "—"}`}
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface-subtle/65 px-4 py-3.5">

@@ -30,8 +30,10 @@ import {
   elapsedBetween,
   formatBytes,
   formatDuration,
+  formatRoundEntryGpu,
   formatScore,
   formatSeconds,
+  formatSubmissionGpu,
   formatUsd,
   formatUtc,
   formatUtcShort,
@@ -264,7 +266,7 @@ export function SubmissionRoundsPanel({
                   <EntryStatusChip status={entry.status} />
                 </td>
                 <td className="px-5 py-3.5 whitespace-nowrap text-secondary">
-                  <span>{entry.gpu_observed ?? entry.gpu_requested}</span>
+                  <span>{formatRoundEntryGpu(entry)}</span>
                   {entry.cpus_requested != null ||
                   entry.memory_mib_requested != null ? (
                     <p className="mt-0.5 text-label text-muted">
@@ -421,7 +423,7 @@ export function SubmissionMetadata({
         ) : null}
         <PanelRow label="Declared GPU / Archive Size">
           <span className="text-secondary">
-            {record.gpu ?? "—"}
+            {formatSubmissionGpu(record)}
             {record.size_bytes !== null
               ? ` · ${formatBytes(record.size_bytes)}`
               : ""}

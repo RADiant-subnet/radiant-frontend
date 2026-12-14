@@ -21,7 +21,7 @@ import { CampaignStatusChip } from "@/components/dashboard/status-chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCampaigns, getInfo, getWeights } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
-import { formatPercent } from "@/lib/api/format";
+import { formatAllowedGpus, formatPercent } from "@/lib/api/format";
 import { campaignHref } from "@/lib/routes";
 import type { Campaign, CampaignStatus, WeightSet } from "@/lib/api/types";
 
@@ -153,7 +153,7 @@ function CampaignCard({
               Allowed GPUs
             </p>
             <p className="mt-1 truncate font-mono text-body-sm font-medium text-foreground">
-              {campaign.allowed_gpus.join(" · ") || "—"}
+              {formatAllowedGpus(campaign.allowed_gpus)}
             </p>
           </div>
 

@@ -56,7 +56,7 @@ export type CampaignManifest = {
     positive_certainty: string[];
   };
   hardware: {
-    allowed_gpus: string[];
+    allowed_gpus: string[] | null;
     max_cpus: number;
     max_memory_mib: number;
   };
@@ -123,7 +123,7 @@ export type Campaign = {
   manifest_hash: string;
   manifest: CampaignManifest;
   labels: string[];
-  allowed_gpus: string[];
+  allowed_gpus: string[] | null;
   submission_fee: { amount_tao: string; recipient: string };
   submission_fee_history: FeeEntry[];
   visibility: VisibilityPolicy;
@@ -222,7 +222,7 @@ export type RoundEntry = {
   role: EntryRole;
   status: EntryStatus;
   reason_code: string | null;
-  gpu_requested: string;
+  gpu_requested: string | null;
   gpu_observed: string | null;
   cpus_requested?: number | null;
   memory_mib_requested?: number | null;
@@ -386,7 +386,7 @@ export type SubmissionRoundEntry = {
   role: EntryRole;
   status: EntryStatus;
   reason_code: string | null;
-  gpu_requested: string;
+  gpu_requested: string | null;
   gpu_observed: string | null;
   cpus_requested?: number | null;
   memory_mib_requested?: number | null;
