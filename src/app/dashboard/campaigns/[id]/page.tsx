@@ -34,6 +34,7 @@ import {
   getScoreProgress,
 } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
+import { formatAllowedGpus } from "@/lib/api/format";
 import {
   buildSubmissionsView,
   parseOutcome,
@@ -260,7 +261,7 @@ async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle/80 px-2.5 py-0.5 font-mono text-caption text-secondary">
               <Cpu className="size-3 text-muted" aria-hidden />
-              {campaign.allowed_gpus.join(" · ")}
+              {formatAllowedGpus(campaign.allowed_gpus)}
             </span>
           </div>
 

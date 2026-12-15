@@ -7,6 +7,7 @@ import { TablePageControls } from "@/components/dashboard/table-page-controls";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatScore,
+  formatSubmissionGpu,
   formatUtcShort,
   truncateDigest,
   truncateMiddle,
@@ -121,7 +122,7 @@ export function SubmissionsTable({
                     <PipelineChip state={row.state} />
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap text-secondary">
-                    {row.gpu ?? "—"}
+                    {formatSubmissionGpu(row)}
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {row.latest_quality !== null

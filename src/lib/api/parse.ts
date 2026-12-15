@@ -66,6 +66,11 @@ function asStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string");
 }
 
+function asNullableStringArray(value: unknown): string[] | null {
+  if (value === null) return null;
+  return asStringArray(value);
+}
+
 function asCampaignStatus(value: unknown): CampaignStatus {
   if (
     value === "draft" ||
@@ -212,7 +217,7 @@ function parseManifest(raw: unknown, campaignId: string): CampaignManifest {
       positive_certainty: asStringArray(dataPool.positive_certainty),
     },
     hardware: {
-      allowed_gpus: asStringArray(hardware.allowed_gpus),
+      allowed_gpus: asNullableStringArray(hardware.allowed_gpus),
       max_cpus: asNumber(hardware.max_cpus, 8),
       max_memory_mib: asNumber(hardware.max_memory_mib, 32768),
     },
@@ -280,9 +285,12 @@ export function parseCampaign(raw: unknown): Campaign {
     labels: asStringArray(obj.labels).length
       ? asStringArray(obj.labels)
       : manifest.labels,
-    allowed_gpus: asStringArray(obj.allowed_gpus).length
-      ? asStringArray(obj.allowed_gpus)
-      : manifest.hardware.allowed_gpus,
+    allowed_gpus:
+      obj.allowed_gpus === null
+        ? null
+        : asStringArray(obj.allowed_gpus).length
+          ? asStringArray(obj.allowed_gpus)
+          : manifest.hardware.allowed_gpus,
     submission_fee: {
       amount_tao: asString(feeObj.amount_tao, "0"),
       recipient: asString(feeObj.recipient, ""),
@@ -415,7 +423,7 @@ function parseRoundEntry(raw: unknown): RoundEntry {
     role: asString(obj.role, "challenger"),
     status: asString(obj.status, "pending"),
     reason_code: asNullableString(obj.reason_code),
-    gpu_requested: asString(obj.gpu_requested),
+    gpu_requested: asNullableString(obj.gpu_requested),
     gpu_observed: asNullableString(obj.gpu_observed),
     cpus_requested: asNullableNumber(obj.cpus_requested),
     memory_mib_requested: asNullableNumber(obj.memory_mib_requested),
@@ -666,7 +674,7 @@ function parseSubmissionRoundEntry(raw: unknown): SubmissionRoundEntry {
     role: asString(obj.role, "challenger"),
     status: asString(obj.status, "pending"),
     reason_code: asNullableString(obj.reason_code),
-    gpu_requested: asString(obj.gpu_requested),
+    gpu_requested: asNullableString(obj.gpu_requested),
     gpu_observed: asNullableString(obj.gpu_observed),
     cpus_requested: asNullableNumber(obj.cpus_requested),
     memory_mib_requested: asNullableNumber(obj.memory_mib_requested),

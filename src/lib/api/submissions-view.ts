@@ -1,3 +1,4 @@
+import { formatSubmissionGpu } from "@/lib/api/format";
 import type { SubmissionRow } from "@/lib/api/types";
 
 export const PAGE_SIZES = [10, 25, 50] as const;
@@ -99,7 +100,7 @@ export function buildSubmissionsView(
       row.sha256.toLowerCase().includes(needle) ||
       (row.code_sha256 ?? "").toLowerCase().includes(needle) ||
       row.hotkey.toLowerCase().includes(needle) ||
-      (row.gpu ?? "").toLowerCase().includes(needle) ||
+      formatSubmissionGpu(row).toLowerCase().includes(needle) ||
       (row.reason_code ?? "").toLowerCase().includes(needle) ||
       String(row.submission_id).includes(needle)
     );

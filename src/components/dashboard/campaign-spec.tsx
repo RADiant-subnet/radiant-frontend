@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CopyableMono } from "@/components/dashboard/copyable-mono";
 import { Panel } from "@/components/dashboard/panel";
 import {
+  formatAllowedGpus,
   formatDuration,
   formatPercent,
   truncateHash,
@@ -145,7 +146,7 @@ export function CampaignMetadata({
         <Panel icon={Cpu} tone="emerald" title="Hardware, Sandbox & Rounds">
           <Row label="Allowed GPUs">
             <span className="text-secondary">
-              {hardware.allowed_gpus.join(" · ") || "—"}
+              {formatAllowedGpus(hardware.allowed_gpus)}
             </span>
           </Row>
           <Row label="CPU / RAM limits">

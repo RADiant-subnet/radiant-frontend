@@ -113,3 +113,30 @@ export function elapsedBetween(from: string, to: string): number | null {
   if (Number.isNaN(start) || Number.isNaN(end)) return null;
   return end - start;
 }
+
+/** Display label for a campaign's allowed GPU list (`null` means CPU-only). */
+export function formatAllowedGpus(
+  allowedGpus: readonly string[] | null
+): string {
+  if (allowedGpus === null) return "CPU only";
+  return allowedGpus.length > 0 ? allowedGpus.join(" · ") : "—";
+}
+
+/** Display label for a submission's declared GPU (`null` means CPU-only once parsed). */
+export function formatSubmissionGpu(sub: {
+  gpu: string | null;
+  cpus?: number | null;
+  memory_mib?: number | null;
+}): string {
+  if (sub.gpu) return sub.gpu;
+  if (sub.cpus != null || sub.memory_mib != null) return "CPU only";
+  return "—";
+}
+
+/** Display label for a round entry's GPU (`null` means CPU-only execution). */
+export function formatRoundEntryGpu(entry: {
+  gpu_requested: string | null;
+  gpu_observed: string | null;
+}): string {
+  return entry.gpu_observed || entry.gpu_requested || "CPU only";
+}

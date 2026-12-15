@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Panel } from "@/components/dashboard/panel";
 import { EntryStatusChip } from "@/components/dashboard/status-chip";
 import {
+  formatRoundEntryGpu,
   formatScore,
   formatSeconds,
   formatUsd,
@@ -91,7 +92,7 @@ export function RoundEntries({ round }: { round: RoundDetail }) {
                       ) : null}
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap text-secondary">
-                      <span>{entry.gpu_observed ?? entry.gpu_requested}</span>
+                      <span>{formatRoundEntryGpu(entry)}</span>
                       {entry.cpus_requested != null ||
                       entry.memory_mib_requested != null ? (
                         <p className="mt-0.5 text-label text-muted">
