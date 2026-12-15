@@ -18,6 +18,7 @@ import {
   formatScore,
   formatUtc,
 } from "@/lib/api/format";
+import { describeRoundOutcome, formatQualityFloor } from "@/lib/api/scoring";
 import { blockExplorerHref, campaignHref, roundAuditHref } from "@/lib/routes";
 import type { Campaign, NetworkName, RoundDetail } from "@/lib/api/types";
 
@@ -107,12 +108,65 @@ export function RoundVoidNotice({ round }: { round: RoundDetail }) {
   );
 }
 
+export function RoundNoWinnerNotice({
+  round,
+  minCrownQuality,
+}: {
+  round: RoundDetail;
+  minCrownQuality: number | null;
+}) {
+  const outcome = describeRoundOutcome(round, minCrownQuality);
+  if (outcome.kind !== "vacant") return null;
+
+  const floorStr =
+    minCrownQuality !== null ? formatQualityFloor(minCrownQuality) : null;
+  const bestChallengerQ = round.entries
+    .filter(
+      (e) =>
+        e.role === "challenger" &&
+        e.status === "scored" &&
+        e.quality_score !== null
+    )
+    .reduce<number | null>(
+      (best, e) =>
+        best === null || (e.quality_score as number) > best
+          ? (e.quality_score as number)
+          : best,
+      null
+    );
+
+  return (
+    <section
+      aria-label="No crown winner notice"
+      className="rounded-2xl border border-gold/35 bg-gold-dim/45 px-5 py-4"
+    >
+      <div className="flex items-center gap-2 text-caption font-semibold tracking-label text-gold uppercase">
+        <Crown className="size-4" aria-hidden />
+        No New Crown Leader
+      </div>
+      <p className="mt-2 font-mono text-body-sm text-foreground">
+        {outcome.belowQualityFloor && floorStr !== null
+          ? `Highest challenger quality ${
+              bestChallengerQ !== null ? formatScore(bestChallengerQ) : "0.0000"
+            } did not meet the minimum crown threshold (Q ≥ ${floorStr}).`
+          : "No challenger completed scoring in this round."}
+      </p>
+      <p className="mt-1.5 text-body-sm leading-relaxed text-secondary">
+        The crown remains vacant and campaign emissions continue to burn until a
+        qualifying challenger meets the quality threshold in a completed round.
+      </p>
+    </section>
+  );
+}
+
 export function RoundStats({
   round,
   now,
+  minCrownQuality = null,
 }: {
   round: RoundDetail;
   now: string;
+  minCrownQuality?: number | null;
 }) {
   const scoredCount = round.entries.filter((e) => e.status === "scored").length;
   const elapsed =
@@ -123,42 +177,43 @@ export function RoundStats({
         : null;
   const topScore =
     round.entries.find((e) => e.final_score !== null)?.final_score ?? null;
+  const outcome = describeRoundOutcome(round, minCrownQuality);
 
   return (
     <StatStrip label="Round summary" className="grid-cols-2 lg:grid-cols-4">
       <StatTile
         icon={Crown}
         tone={
-          round.status === "void"
+          outcome.kind === "void"
             ? "rust"
-            : round.overtaken
+            : outcome.kind === "overtaken"
               ? "gold"
-              : "emerald"
+              : outcome.kind === "vacant"
+                ? "neutral"
+                : "emerald"
         }
         label="Outcome"
         value={
           <span
             className={
-              round.status === "void"
+              outcome.kind === "void"
                 ? "text-rust"
-                : round.overtaken
+                : outcome.kind === "overtaken"
                   ? "text-gold"
-                  : undefined
+                  : outcome.kind === "vacant"
+                    ? "text-secondary"
+                    : undefined
             }
           >
-            {round.status === "void"
-              ? "Void"
-              : round.overtaken
-                ? "Overtaken"
-                : round.status === "completed"
-                  ? "Defended"
-                  : "Running"}
+            {outcome.label}
           </span>
         }
         hint={
-          topScore !== null
-            ? `Top score ${formatScore(topScore)}`
-            : "Awaiting settlement"
+          outcome.kind === "vacant" || outcome.crashedIncumbentHeld
+            ? outcome.hint
+            : topScore !== null
+              ? `Top score ${formatScore(topScore)}`
+              : outcome.hint
         }
       />
       <StatTile

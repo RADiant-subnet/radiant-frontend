@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { formatScore } from "@/lib/api/format";
+import { formatQualityFloor } from "@/lib/api/scoring";
 import type { ScoreProgressPoint } from "@/lib/api/types";
 
 const PAD = { top: 20, right: 18, bottom: 32, left: 50 };
@@ -87,9 +88,11 @@ function statusNote(point: ScoreProgressPoint): string {
 export function ScoreProgressChart({
   points,
   scoringLabel,
+  minCrownQuality = null,
 }: {
   points: readonly ScoreProgressPoint[];
   scoringLabel: string;
+  minCrownQuality?: number | null;
 }) {
   const { ref, width } = useMeasuredWidth();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -383,6 +386,7 @@ export function ScoreProgressChart({
                 : "top"
             }
             bottomInset={height - plotBottom}
+            minCrownQuality={minCrownQuality}
           />
         ) : null}
       </div>
@@ -429,6 +433,7 @@ function Tooltip({
   compact,
   anchor,
   bottomInset,
+  minCrownQuality,
 }: {
   point: ScoreProgressPoint;
   x: number;
@@ -436,6 +441,7 @@ function Tooltip({
   compact: boolean;
   anchor: "top" | "bottom";
   bottomInset: number;
+  minCrownQuality: number | null;
 }) {
   const boxWidth = compact ? 204 : 248;
   const left = Math.max(0, Math.min(width - boxWidth, x - boxWidth / 2));
@@ -489,6 +495,15 @@ function Tooltip({
             : ""}
           {point.overtaken ? (
             <span className="font-medium text-gold"> · crown changed</span>
+          ) : point.status === "completed" &&
+            point.winner_submission_id === null ? (
+            <span className="font-medium text-secondary">
+              {" "}
+              · crown vacant
+              {minCrownQuality !== null
+                ? ` (Q < ${formatQualityFloor(minCrownQuality)})`
+                : ""}
+            </span>
           ) : null}
         </p>
       ) : null}

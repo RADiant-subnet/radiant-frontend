@@ -19,6 +19,7 @@ import {
   truncateHash,
   truncateMiddle,
 } from "@/lib/api/format";
+import { formatQualityFloor, minCrownQualityFor } from "@/lib/api/scoring";
 import {
   blockExplorerHref,
   minerExplorerHref,
@@ -76,13 +77,19 @@ export function CampaignLeaders({
     : null;
   const bestRound = scoredPoints.find((p) => p.leader_score === best) ?? null;
   const latest = scoredPoints.at(-1) ?? null;
+  const minCrownQ = minCrownQualityFor(campaign.manifest.scoring_rule);
+  const floorStr = minCrownQ !== null ? formatQualityFloor(minCrownQ) : null;
 
   if (!leader && scoredPoints.length === 0 && history.history.length === 0) {
     return (
       <EmptyState
         tone="accent"
         title="Crown vacant"
-        message="No solution has taken the crown yet. The first qualifying submission to score in a completed round becomes the campaign leader."
+        message={
+          floorStr !== null
+            ? `No solution has taken the crown yet. The first qualifying submission with Q ≥ ${floorStr} in a completed round becomes the campaign leader.`
+            : "No solution has taken the crown yet. The first qualifying submission to score in a completed round becomes the campaign leader."
+        }
       />
     );
   }
@@ -116,7 +123,9 @@ export function CampaignLeaders({
               ? leader.is_seed_leader
                 ? "Seed baseline (emissions burned)"
                 : `Won at block ${leader.won_at_block.toLocaleString("en-US")}`
-              : "No active holder"
+              : floorStr !== null
+                ? `Requires Q ≥ ${floorStr} to claim`
+                : "No active holder"
           }
         />
 
@@ -181,6 +190,7 @@ export function CampaignLeaders({
             <ScoreProgressChart
               points={points}
               scoringLabel={campaign.manifest.scoring_rule.metric}
+              minCrownQuality={minCrownQ}
             />
           </div>
         )}

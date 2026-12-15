@@ -10,10 +10,17 @@ import {
   truncateDigest,
   truncateMiddle,
 } from "@/lib/api/format";
+import { formatQualityFloor } from "@/lib/api/scoring";
 import { roundEntryReportHref, submissionHref } from "@/lib/routes";
 import type { RoundDetail } from "@/lib/api/types";
 
-export function RoundEntries({ round }: { round: RoundDetail }) {
+export function RoundEntries({
+  round,
+  minCrownQuality = null,
+}: {
+  round: RoundDetail;
+  minCrownQuality?: number | null;
+}) {
   return (
     <Panel
       icon={Award}
@@ -109,9 +116,20 @@ export function RoundEntries({ round }: { round: RoundDetail }) {
                       ) : null}
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
-                      {entry.quality_score !== null
-                        ? formatScore(entry.quality_score)
-                        : "—"}
+                      <span>
+                        {entry.quality_score !== null
+                          ? formatScore(entry.quality_score)
+                          : "—"}
+                      </span>
+                      {minCrownQuality !== null &&
+                      entry.role === "challenger" &&
+                      entry.status === "scored" &&
+                      entry.quality_score !== null &&
+                      entry.quality_score < minCrownQuality ? (
+                        <p className="mt-0.5 font-sans text-label text-muted">
+                          &lt; {formatQualityFloor(minCrownQuality)} floor
+                        </p>
+                      ) : null}
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                       {entry.speed_score !== null

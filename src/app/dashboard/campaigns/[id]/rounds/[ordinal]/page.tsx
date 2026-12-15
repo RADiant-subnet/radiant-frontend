@@ -9,6 +9,7 @@ import {
 } from "@/components/dashboard/live-poll";
 import {
   RoundMetadata,
+  RoundNoWinnerNotice,
   RoundStats,
   RoundTitle,
   RoundVoidNotice,
@@ -17,6 +18,7 @@ import { RoundEntries } from "@/components/dashboard/round-entries";
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
 import { getCampaign, getInfo, getRoundByOrdinal } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
+import { minCrownQualityFor } from "@/lib/api/scoring";
 import { isLiveRound } from "@/lib/api/types";
 import { campaignHref, parseRoundOrdinal } from "@/lib/routes";
 
@@ -72,6 +74,7 @@ async function RoundSections({
     getInfo().catch(() => null),
   ]);
   const now = new Date().toISOString();
+  const minCrownQuality = minCrownQualityFor(campaign?.manifest.scoring_rule);
 
   return (
     <div className="space-y-7">
@@ -83,10 +86,13 @@ async function RoundSections({
       </div>
 
       {round.status === "void" ? <RoundVoidNotice round={round} /> : null}
+      {round.status === "completed" && round.winner_submission_id === null ? (
+        <RoundNoWinnerNotice round={round} minCrownQuality={minCrownQuality} />
+      ) : null}
 
-      <RoundStats round={round} now={now} />
+      <RoundStats round={round} now={now} minCrownQuality={minCrownQuality} />
 
-      <RoundEntries round={round} />
+      <RoundEntries round={round} minCrownQuality={minCrownQuality} />
 
       <RoundMetadata round={round} network={info?.network ?? "test"} />
     </div>

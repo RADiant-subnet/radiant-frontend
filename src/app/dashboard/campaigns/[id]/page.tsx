@@ -34,6 +34,7 @@ import {
   getScoreProgress,
 } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
+import { minCrownQualityFor } from "@/lib/api/scoring";
 import { formatAllowedGpus } from "@/lib/api/format";
 import {
   buildSubmissionsView,
@@ -171,6 +172,7 @@ async function CampaignBody({ id, query }: { id: string; query: PageQuery }) {
           campaignId={id}
           page={query.page}
           data={roundsResult.data}
+          minCrownQuality={minCrownQualityFor(campaign.manifest.scoring_rule)}
           pageHref={(next) => campaignListHref(id, { ...query, page: next })}
         />
       );
