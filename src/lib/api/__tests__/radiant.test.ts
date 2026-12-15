@@ -38,6 +38,11 @@ import {
   parseRoundOrdinal,
   roundAuditHref,
 } from "@/lib/routes";
+import {
+  describeRoundOutcome,
+  isQualityGatedScoringRule,
+  minCrownQualityFor,
+} from "@/lib/api/scoring";
 import { buildSubmissionsView } from "@/lib/api/submissions-view";
 
 describe("audit-math", () => {
@@ -405,5 +410,143 @@ describe("mock fixture integrity", () => {
     expect(() => mockGetRoundEvidenceByOrdinal("no-such-campaign", 1)).toThrow(
       /404/
     );
+  });
+});
+
+describe("scoring v2 & vacant crown outcomes", () => {
+  it("parses min_crown_quality from campaign scoring_rule and detects v2 floor", () => {
+    const camp = parseCampaign({
+      campaign_id: "testnet-cxr-001",
+      title: "Testnet v2",
+      status: "open",
+      manifest_version: 1,
+      manifest_hash: "sha256:" + "a".repeat(64),
+      labels: ["tuberculosis"],
+      manifest: {
+        campaign_id: "testnet-cxr-001",
+        labels: ["tuberculosis"],
+        scoring_rule: {
+          name: "weighted_quality_speed_cost_v2",
+          metric: "auroc_fbeta",
+          weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+          overtake_epsilon: 0.01,
+          min_crown_quality: 0.25,
+        },
+      },
+    });
+    expect(camp.manifest.scoring_rule.name).toBe(
+      "weighted_quality_speed_cost_v2"
+    );
+    expect(camp.manifest.scoring_rule.min_crown_quality).toBe(0.25);
+    expect(minCrownQualityFor(camp.manifest.scoring_rule)).toBe(0.25);
+    expect(isQualityGatedScoringRule(camp.manifest.scoring_rule)).toBe(true);
+
+    const v1Rule = {
+      name: "weighted_quality_speed_cost_v1",
+      metric: "auroc_fbeta",
+      weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+      overtake_epsilon: 0.01,
+    };
+    expect(minCrownQualityFor(v1Rule)).toBeNull();
+    expect(isQualityGatedScoringRule(v1Rule)).toBe(false);
+  });
+
+  it("classifies vacant completed rounds below min_crown_quality instead of Defended", () => {
+    const vacant = describeRoundOutcome(
+      {
+        status: "completed",
+        overtaken: false,
+        winner_submission_id: null,
+        void_reason: null,
+        entries: [
+          {
+            entry_id: 1,
+            round_id: 1,
+            submission_id: 10,
+            sha256: "sha256:" + "1".repeat(64),
+            hotkey: "5Null",
+            role: "challenger",
+            status: "scored",
+            reason_code: null,
+            gpu_requested: null,
+            gpu_observed: null,
+            cpus_requested: 1,
+            memory_mib_requested: 128,
+            host_load_s: 0.5,
+            host_eval_s: 1.5,
+            sandbox_wall_s: 2.0,
+            cost_usd: 0.00008,
+            quality_score: 0.12,
+            speed_score: 1.0,
+            cost_score: 1.0,
+            final_score: 0.12,
+            per_label_metrics: {},
+            quality_breakdown: null,
+            failed_items: 0,
+            completed_at: null,
+          },
+        ],
+      },
+      0.25
+    );
+    expect(vacant.kind).toBe("vacant");
+    expect(vacant.label).toBe("No winner");
+    expect(vacant.tableLabel).toBe("Vacant (Q < 0.25)");
+    expect(vacant.hint).toBe("No challenger met Q ≥ 0.25");
+    expect(vacant.belowQualityFloor).toBe(true);
+
+    const crashedHeld = describeRoundOutcome(
+      {
+        status: "completed",
+        overtaken: false,
+        winner_submission_id: 5,
+        void_reason: null,
+        entries: [
+          {
+            entry_id: 1,
+            round_id: 2,
+            submission_id: 5,
+            sha256: "sha256:" + "2".repeat(64),
+            hotkey: "5Leader",
+            role: "leader",
+            status: "failed",
+            reason_code: "EVAL_CRASH",
+            gpu_requested: "T4",
+            gpu_observed: "T4",
+            cpus_requested: 4,
+            memory_mib_requested: 4096,
+            host_load_s: 1.0,
+            host_eval_s: 2.0,
+            sandbox_wall_s: 3.0,
+            cost_usd: 0.001,
+            quality_score: 0.0,
+            speed_score: 0.0,
+            cost_score: 0.0,
+            final_score: 0.0,
+            per_label_metrics: {},
+            quality_breakdown: null,
+            failed_items: 0,
+            completed_at: null,
+          },
+        ],
+      },
+      0.25
+    );
+    expect(crashedHeld.kind).toBe("defended");
+    expect(crashedHeld.label).toBe("Retained");
+    expect(crashedHeld.crashedIncumbentHeld).toBe(true);
+    expect(crashedHeld.hint).toBe("Leader failed; no challenger met Q ≥ 0.25");
+
+    const defended = describeRoundOutcome(
+      {
+        status: "completed",
+        overtaken: false,
+        winner_submission_id: 5,
+        void_reason: null,
+      },
+      0.25
+    );
+    expect(defended.kind).toBe("defended");
+    expect(defended.label).toBe("Defended");
   });
 });

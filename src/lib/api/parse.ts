@@ -181,6 +181,7 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
       cost: asNumber(weights.cost, 0.15),
     },
     overtake_epsilon: asNumber(obj.overtake_epsilon, 0.01),
+    min_crown_quality: asNullableNumber(obj.min_crown_quality) ?? undefined,
     label_weights: labelWeights,
     auroc,
     fbeta,

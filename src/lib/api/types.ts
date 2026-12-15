@@ -92,6 +92,7 @@ export type CampaignManifest = {
       cost: number;
     };
     overtake_epsilon: number;
+    min_crown_quality?: number;
     label_weights?: Record<string, number>;
     auroc?: {
       weight: number;

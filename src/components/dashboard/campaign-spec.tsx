@@ -9,6 +9,11 @@ import {
   truncateHash,
   truncateMiddle,
 } from "@/lib/api/format";
+import {
+  formatQualityFloor,
+  isQualityGatedScoringRule,
+  minCrownQualityFor,
+} from "@/lib/api/scoring";
 import { cn } from "@/lib/cn";
 import type { Campaign } from "@/lib/api/types";
 
@@ -66,6 +71,8 @@ export function CampaignMetadata({
   const qPct = Math.round(rule.weights.quality * 100);
   const sPct = Math.round(rule.weights.speed * 100);
   const cPct = Math.round(rule.weights.cost * 100);
+  const minCrownQ = minCrownQualityFor(rule);
+  const qualityGated = isQualityGatedScoringRule(rule);
 
   return (
     <div className="space-y-6">
@@ -108,9 +115,20 @@ export function CampaignMetadata({
           </Row>
           <Row label="Quality metric">
             <span className="text-secondary">
-              {rule.metric} (overtake ε = {rule.overtake_epsilon})
+              {rule.metric} (overtake ε = {rule.overtake_epsilon}
+              {minCrownQ !== null
+                ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`
+                : ""}
+              )
             </span>
           </Row>
+          {qualityGated ? (
+            <Row label="Scoring rule">
+              <span className="text-secondary">
+                {rule.name} (speed &amp; cost quality-gated by Q)
+              </span>
+            </Row>
+          ) : null}
           {rule.auroc ? (
             <Row label="AUROC component">
               <span className="tabular-nums text-secondary">
