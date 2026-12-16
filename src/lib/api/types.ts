@@ -42,6 +42,7 @@ export type QualityCurve = {
   chance: number;
   knee: number;
   knee_value: number;
+  lower_curvature?: number;
   curvature: number;
 };
 
@@ -91,6 +92,7 @@ export type CampaignManifest = {
   scoring_rule: {
     name?: string;
     metric: "auroc" | "fbeta" | "auroc_fbeta" | string;
+    label_aggregation?: "arithmetic" | "geometric" | string;
     weights: {
       quality: number;
       speed: number;

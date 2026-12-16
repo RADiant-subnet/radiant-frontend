@@ -58,6 +58,18 @@ describe("audit-math", () => {
     expect(qualityCurve(0.65, curve)).toBeCloseTo(0.4, 6);
     expect(qualityCurve(0.8, curve)).toBeCloseTo(0.8, 6);
     expect(qualityCurve(0.9, curve)).toBeCloseTo(0.95, 6);
+
+    const parabolic = {
+      chance: 0.5,
+      knee: 0.9,
+      knee_value: 0.8,
+      lower_curvature: 2.0,
+      curvature: 2.0,
+    };
+    expect(qualityCurve(0.6, parabolic)).toBeCloseTo(0.05, 6);
+    expect(qualityCurve(0.8, parabolic)).toBeCloseTo(0.45, 6);
+    expect(qualityCurve(0.9, parabolic)).toBeCloseTo(0.8, 6);
+    expect(qualityCurve(0.95, parabolic)).toBeCloseTo(0.95, 6);
   });
 
   it("computes confusion matrix and chance-adjusted F2-beta", () => {
@@ -69,6 +81,107 @@ describe("audit-math", () => {
     const adj = chanceAdjustedFbeta(cm.fbeta, 2, 2, 2);
     expect(adj).toBeGreaterThanOrEqual(0);
     expect(adj).toBeLessThanOrEqual(1);
+  });
+
+  it("supports geometric label aggregation and zeroes ignored labels", () => {
+    const baseEvidence: Parameters<typeof auditRoundEntry>[0] = {
+      evidence_version: 1,
+      round_id: 1,
+      campaign_id: "testnet-cxr-001",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 100,
+      manifest_hash: "sha256:" + "0".repeat(64),
+      labels: ["tb", "silicosis"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.01,
+      leader_submission_id: null,
+      winner_submission_id: null,
+      leader_quality: null,
+      overtaken: false,
+      eligible_labels: ["tb", "silicosis"],
+      skipped_labels: [],
+      started_at: null,
+      settled_at: null,
+      items: [
+        { opaque_item_id: "i0", labels: { tb: 1, silicosis: 1 } },
+        { opaque_item_id: "i1", labels: { tb: 1, silicosis: 0 } },
+        { opaque_item_id: "i2", labels: { tb: 0, silicosis: 1 } },
+        { opaque_item_id: "i3", labels: { tb: 0, silicosis: 0 } },
+      ],
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc",
+        label_aggregation: "geometric",
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        overtake_epsilon: 0.01,
+        auroc: {
+          weight: 1.0,
+          curve: {
+            chance: 0.5,
+            knee: 0.9,
+            knee_value: 0.8,
+            lower_curvature: 2.0,
+            curvature: 2.0,
+          },
+        },
+      },
+      entries: [],
+    };
+
+    const baseEntry = {
+      round_id: 1,
+      sha256: "sha256:" + "a".repeat(64),
+      hotkey: "5Test",
+      role: "challenger" as const,
+      status: "scored" as const,
+      reason_code: null,
+      speed_score: 1,
+      cost_score: 1,
+      host_load_s: 2,
+      host_eval_s: 8,
+      sandbox_wall_s: 10,
+      cost_usd: 0.01,
+      gpu_requested: "T4",
+      gpu_observed: "T4",
+      cpus_requested: 2,
+      memory_mib_requested: 4096,
+      failed_items: 0,
+      commit_block: 100,
+      quality_breakdown: null,
+      per_label_metrics: {},
+      completed_at: null,
+    };
+
+    const specialist = auditRoundEntry(baseEvidence, {
+      ...baseEntry,
+      entry_id: 1,
+      submission_id: 1,
+      quality_score: 0,
+      final_score: 0,
+      predictions: {
+        i0: { tb: 0.9, silicosis: 0.0 },
+        i1: { tb: 0.9, silicosis: 0.0 },
+        i2: { tb: 0.1, silicosis: 0.0 },
+        i3: { tb: 0.1, silicosis: 0.0 },
+      },
+    });
+    expect(specialist.recomputedQuality).toBe(0);
+
+    const balanced = auditRoundEntry(baseEvidence, {
+      ...baseEntry,
+      entry_id: 2,
+      submission_id: 2,
+      quality_score: 0.3125,
+      final_score: 0.3125,
+      predictions: {
+        i0: { tb: 0.9, silicosis: 0.9 },
+        i1: { tb: 0.4, silicosis: 0.6 },
+        i2: { tb: 0.6, silicosis: 0.4 },
+        i3: { tb: 0.1, silicosis: 0.1 },
+      },
+    });
+    expect(balanced.recomputedQuality).toBeCloseTo(0.3125, 6);
   });
 });
 

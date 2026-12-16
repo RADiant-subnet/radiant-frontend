@@ -12,8 +12,12 @@ import type {
 
 export function qualityCurve(m: number, curve: QualityCurve): number {
   const { chance: m0, knee: k, knee_value: qk, curvature: p } = curve;
+  const alpha = curve.lower_curvature ?? 1.0;
   if (m <= m0) return 0;
-  if (m <= k) return (qk * (m - m0)) / (k - m0);
+  if (m <= k) {
+    if (alpha === 1.0) return (qk * (m - m0)) / (k - m0);
+    return qk * ((m - m0) / (k - m0)) ** alpha;
+  }
   const clamped = Math.min(m, 1);
   return qk + (1 - qk) * (1 - (1 - (clamped - k) / (1 - k)) ** p);
 }
@@ -196,6 +200,8 @@ export function auditRoundEntry(
   };
 
   const results: Record<string, LabelAuditResult> = {};
+  const labelAggregation = rule.label_aggregation ?? "arithmetic";
+  const usedTerms: Array<{ w: number; q: number }> = [];
   let weightedSum = 0;
   let weightTotal = 0;
 
@@ -245,6 +251,7 @@ export function auditRoundEntry(
       const w = rule.label_weights?.[label] ?? 1.0;
       weightedSum += w * q;
       weightTotal += w;
+      usedTerms.push({ w, q });
     }
 
     results[label] = {
@@ -262,10 +269,21 @@ export function auditRoundEntry(
     };
   }
 
+  let rawQuality: number | null = null;
+  if (entry.status === "scored" && weightTotal > 0) {
+    if (labelAggregation === "geometric") {
+      if (usedTerms.some((t) => t.q <= 0)) {
+        rawQuality = 0;
+      } else {
+        const logSum = usedTerms.reduce((acc, t) => acc + t.w * Math.log(t.q), 0);
+        rawQuality = Math.max(0, Math.min(1, Math.exp(logSum / weightTotal)));
+      }
+    } else {
+      rawQuality = weightedSum / weightTotal;
+    }
+  }
   const recomputedQuality =
-    entry.status === "scored" && weightTotal > 0
-      ? Number((weightedSum / weightTotal).toFixed(6))
-      : null;
+    rawQuality !== null ? Number(rawQuality.toFixed(6)) : null;
   const reportedQuality = entry.quality_score;
   const qualityDelta =
     recomputedQuality !== null && reportedQuality !== null

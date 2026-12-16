@@ -135,10 +135,12 @@ function parseVisibility(raw: unknown): VisibilityPolicy {
 
 function parseCurve(raw: unknown) {
   const obj = isRecord(raw) ? raw : {};
+  const lowerCurvature = asNullableNumber(obj.lower_curvature);
   return {
     chance: asNumber(obj.chance, 0.5),
     knee: asNumber(obj.knee, 0.8),
     knee_value: asNumber(obj.knee_value, 0.8),
+    ...(lowerCurvature !== null ? { lower_curvature: lowerCurvature } : {}),
     curvature: asNumber(obj.curvature, 2.0),
   };
 }
@@ -176,6 +178,7 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
   return {
     name: asNullableString(obj.name) ?? undefined,
     metric: asString(obj.metric, "auroc_fbeta"),
+    label_aggregation: asNullableString(obj.label_aggregation) ?? undefined,
     weights: {
       quality: asNumber(weights.quality, 0.7),
       speed: asNumber(weights.speed, 0.15),
