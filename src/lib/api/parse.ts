@@ -170,19 +170,31 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
       }
     : undefined;
 
+  const fbetaTargetPrev = isRecord(obj.fbeta)
+    ? asNullableNumber(obj.fbeta.target_prevalence)
+    : null;
   const fbeta = isRecord(obj.fbeta)
     ? {
         weight: asNumber(obj.fbeta.weight, 0.2),
         beta: asNumber(obj.fbeta.beta, 2.0),
         threshold: asNumber(obj.fbeta.threshold, 0.5),
+        ...(fbetaTargetPrev !== null
+          ? { target_prevalence: fbetaTargetPrev }
+          : {}),
         curve: parseCurve(obj.fbeta.curve),
       }
     : undefined;
+
+  const healthyNegWeight = asNullableNumber(obj.healthy_negative_weight);
+  const topMaxFpr = asNullableNumber(obj.max_fpr);
 
   return {
     name: asNullableString(obj.name) ?? undefined,
     metric: asString(obj.metric, "auroc_fbeta"),
     label_aggregation: asNullableString(obj.label_aggregation) ?? undefined,
+    ...(healthyNegWeight !== null
+      ? { healthy_negative_weight: healthyNegWeight }
+      : {}),
     weights: {
       quality: asNumber(weights.quality, 0.7),
       speed: asNumber(weights.speed, 0.15),
@@ -191,9 +203,8 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
     overtake_epsilon: asNumber(obj.overtake_epsilon, 0.01),
     min_crown_quality: asNullableNumber(obj.min_crown_quality) ?? undefined,
     label_weights: labelWeights,
-    ...(asNullableNumber(obj.max_fpr) !== null
-      ? { max_fpr: asNullableNumber(obj.max_fpr) as number }
-      : {}),
+    ...(topMaxFpr !== null ? { max_fpr: topMaxFpr } : {}),
+    ...(isRecord(obj.curve) ? { curve: parseCurve(obj.curve) } : {}),
     auroc,
     fbeta,
   };
@@ -261,6 +272,34 @@ function parseManifest(raw: unknown, campaignId: string): CampaignManifest {
       round_sample_size: asNumber(rounds.round_sample_size, 100),
       min_positives_per_label: asNumber(rounds.min_positives_per_label, 15),
       min_negatives_per_label: asNumber(rounds.min_negatives_per_label, 20),
+      ...(isRecord(rounds.sampling)
+        ? {
+            sampling: {
+              policy: asString(rounds.sampling.policy, "balanced-v2"),
+              normal_reserve_share: asNumber(
+                rounds.sampling.normal_reserve_share,
+                0.15
+              ),
+              single_label_share: asNumber(
+                rounds.sampling.single_label_share,
+                0.5
+              ),
+              multi_label_share: asNumber(
+                rounds.sampling.multi_label_share,
+                0.2
+              ),
+              fill_mode: asString(rounds.sampling.fill_mode, "uniform"),
+              ...(asNullableNumber(rounds.sampling.min_normal_studies) !== null
+                ? {
+                    min_normal_studies: asNumber(
+                      rounds.sampling.min_normal_studies,
+                      0
+                    ),
+                  }
+                : {}),
+            },
+          }
+        : {}),
     },
     scoring_rule: parseScoringRule(obj.scoring_rule),
     gates: {
@@ -386,10 +425,19 @@ function parseQualityBreakdown(raw: unknown): QualityBreakdown | null {
   if (!isRecord(raw)) return null;
   const auroc = isRecord(raw.auroc) ? raw.auroc : {};
   const fbeta = isRecord(raw.fbeta) ? raw.fbeta : {};
+  const auMaxFpr = asNullableNumber(auroc.max_fpr);
+  const fbTargetPrev = asNullableNumber(fbeta.target_prevalence);
+  const labelAgg = asNullableString(raw.label_aggregation);
+  const healthyNegWeight = asNullableNumber(raw.healthy_negative_weight);
   return {
     metric: "auroc_fbeta",
+    ...(labelAgg !== null ? { label_aggregation: labelAgg } : {}),
+    ...(healthyNegWeight !== null
+      ? { healthy_negative_weight: healthyNegWeight }
+      : {}),
     auroc: {
       weight: asNullableNumber(auroc.weight),
+      ...(auMaxFpr !== null ? { max_fpr: auMaxFpr } : {}),
       mean_raw: asNullableNumber(auroc.mean_raw),
       quality_score: asNullableNumber(auroc.quality_score),
     },
@@ -397,6 +445,7 @@ function parseQualityBreakdown(raw: unknown): QualityBreakdown | null {
       weight: asNullableNumber(fbeta.weight),
       beta: asNullableNumber(fbeta.beta),
       threshold: asNullableNumber(fbeta.threshold),
+      ...(fbTargetPrev !== null ? { target_prevalence: fbTargetPrev } : {}),
       mean_raw: asNullableNumber(fbeta.mean_raw),
       mean_adjusted: asNullableNumber(fbeta.mean_adjusted),
       quality_score: asNullableNumber(fbeta.quality_score),
@@ -418,11 +467,18 @@ function parsePerLabelMetrics(raw: unknown): Record<string, PerLabelMetric> {
       positives: asNumber(value.positives, 0),
       negatives: asNumber(value.negatives, 0),
       auroc: asNullableNumber(value.auroc) ?? undefined,
+      max_fpr: asNullableNumber(value.max_fpr) ?? undefined,
       q_auroc: asNullableNumber(value.q_auroc) ?? undefined,
       fbeta: asNullableNumber(value.fbeta) ?? undefined,
+      target_prevalence: asNullableNumber(value.target_prevalence) ?? undefined,
       chance_baseline: asNullableNumber(value.chance_baseline) ?? undefined,
       adjusted_fbeta: asNullableNumber(value.adjusted_fbeta) ?? undefined,
       q_fbeta: asNullableNumber(value.q_fbeta) ?? undefined,
+      healthy_negative_weight:
+        asNullableNumber(value.healthy_negative_weight) ?? undefined,
+      healthy_negatives: asNullableNumber(value.healthy_negatives) ?? undefined,
+      other_disease_negatives:
+        asNullableNumber(value.other_disease_negatives) ?? undefined,
       q: asNullableNumber(value.q ?? value.quality) ?? undefined,
     };
   }

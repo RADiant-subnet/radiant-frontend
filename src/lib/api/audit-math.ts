@@ -22,21 +22,76 @@ export function qualityCurve(m: number, curve: QualityCurve): number {
   return qk + (1 - qk) * (1 - (1 - (clamped - k) / (1 - k)) ** p);
 }
 
-/** Exact binary ROC-AUC (or McClish-standardized partial AUROC when `maxFpr < 1.0`). */
+/**
+ * Build per-study weights stratifying negative mass between campaign-negative
+ * (all-zero) scans and other-disease scans, matching `round/quality.py:stratified_negative_weights`.
+ *
+ * Returns `null` (unweighted) when `healthyNegativeWeight` is omitted or when
+ * only one negative stratum is present.
+ */
+export function stratifiedNegativeWeights(
+  yTrue: readonly (0 | 1)[],
+  isCampaignNegative: readonly boolean[],
+  healthyNegativeWeight?: number | null
+): number[] | null {
+  if (healthyNegativeWeight === undefined || healthyNegativeWeight === null) {
+    return null;
+  }
+  if (
+    !Number.isFinite(healthyNegativeWeight) ||
+    healthyNegativeWeight <= 0 ||
+    healthyNegativeWeight >= 1
+  ) {
+    return null;
+  }
+  if (yTrue.length !== isCampaignNegative.length) return null;
+
+  let nHealthy = 0;
+  let nOther = 0;
+  for (let i = 0; i < yTrue.length; i += 1) {
+    if (!yTrue[i]) {
+      if (isCampaignNegative[i]) nHealthy += 1;
+      else nOther += 1;
+    }
+  }
+  if (nHealthy === 0 || nOther === 0) return null;
+
+  const nNeg = nHealthy + nOther;
+  const wHealthy = (nNeg * healthyNegativeWeight) / nHealthy;
+  const wOther = (nNeg * (1 - healthyNegativeWeight)) / nOther;
+  return yTrue.map((y, idx) =>
+    y ? 1.0 : isCampaignNegative[idx] ? wHealthy : wOther
+  );
+}
+
+/**
+ * Exact binary ROC-AUC (or McClish-standardized weighted partial AUROC when
+ * `maxFpr < 1.0` or `sampleWeight` is supplied), matching `round/quality.py:binary_auroc`.
+ */
 export function binaryAuroc(
   yTrue: readonly (0 | 1)[],
   yScore: readonly number[],
-  maxFpr = 1.0
+  maxFpr = 1.0,
+  sampleWeight?: readonly number[] | null
 ): number | null {
   const n = yTrue.length;
   if (n === 0 || n !== yScore.length) return null;
   if (!Number.isFinite(maxFpr) || maxFpr <= 0 || maxFpr > 1) return null;
-  let nPos = 0;
-  for (const y of yTrue) if (y) nPos += 1;
-  const nNeg = n - nPos;
-  if (nPos === 0 || nNeg === 0) return null;
+  if (sampleWeight !== undefined && sampleWeight !== null) {
+    if (sampleWeight.length !== n) return null;
+    for (const w of sampleWeight) {
+      if (!Number.isFinite(w) || w < 0) return null;
+    }
+  }
+  const weights =
+    sampleWeight !== undefined && sampleWeight !== null ? sampleWeight : null;
 
-  if (maxFpr === 1.0) {
+  if (weights === null && maxFpr === 1.0) {
+    let nPos = 0;
+    for (const y of yTrue) if (y) nPos += 1;
+    const nNeg = n - nPos;
+    if (nPos === 0 || nNeg === 0) return null;
+
     const order = Array.from({ length: n }, (_, i) => i).sort(
       (a, b) => yScore[a] - yScore[b]
     );
@@ -61,11 +116,20 @@ export function binaryAuroc(
     return uStat / (nPos * nNeg);
   }
 
+  let totalPosW = 0;
+  let totalNegW = 0;
+  for (let i = 0; i < n; i += 1) {
+    const w = weights === null ? 1.0 : weights[i];
+    if (yTrue[i]) totalPosW += w;
+    else totalNegW += w;
+  }
+  if (totalPosW <= 0 || totalNegW <= 0) return null;
+
   const orderDesc = Array.from({ length: n }, (_, i) => i).sort(
     (a, b) => yScore[b] - yScore[a]
   );
-  let tp = 0;
-  let fp = 0;
+  let tpW = 0;
+  let fpW = 0;
   let prevFpr = 0;
   let prevTpr = 0;
   let area = 0;
@@ -75,11 +139,13 @@ export function binaryAuroc(
     const val = yScore[orderDesc[i]];
     while (j + 1 < n && yScore[orderDesc[j + 1]] === val) j += 1;
     for (let k = i; k <= j; k += 1) {
-      if (yTrue[orderDesc[k]]) tp += 1;
-      else fp += 1;
+      const idx = orderDesc[k];
+      const w = weights === null ? 1.0 : weights[idx];
+      if (yTrue[idx]) tpW += w;
+      else fpW += w;
     }
-    const fpr = fp / nNeg;
-    const tpr = tp / nPos;
+    const fpr = Math.min(1, fpW / totalNegW);
+    const tpr = Math.min(1, tpW / totalPosW);
     if (fpr <= maxFpr) {
       area += 0.5 * (prevTpr + tpr) * (fpr - prevFpr);
       prevFpr = fpr;
@@ -94,6 +160,7 @@ export function binaryAuroc(
     i = j + 1;
   }
 
+  if (maxFpr === 1.0) return area;
   const minArea = 0.5 * maxFpr * maxFpr;
   const maxArea = maxFpr;
   return 0.5 * (1 + (area - minArea) / (maxArea - minArea));
@@ -110,11 +177,17 @@ export type ConfusionMatrix = {
   fbeta: number;
 };
 
+export type FbetaOptions = {
+  sampleWeight?: readonly number[] | null;
+  targetPrevalence?: number | null;
+};
+
 export function confusionAtThreshold(
   yTrue: readonly (0 | 1)[],
   yScore: readonly number[],
   threshold: number,
-  beta = 2.0
+  beta = 2.0,
+  options?: FbetaOptions
 ): ConfusionMatrix {
   let tp = 0;
   let fp = 0;
@@ -127,22 +200,81 @@ export function confusionAtThreshold(
     else if (yTrue[i] && !pred) fn += 1;
     else tn += 1;
   }
-  const b2 = beta * beta;
-  const denom = (1 + b2) * tp + b2 * fn + fp;
-  const fbeta = tp > 0 && denom > 0 ? ((1 + b2) * tp) / denom : 0;
   const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
   const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
   const specificity = tn + fp > 0 ? tn / (tn + fp) : 0;
+
+  const weights =
+    options?.sampleWeight !== undefined && options?.sampleWeight !== null
+      ? options.sampleWeight
+      : null;
+  const targetPrevalence =
+    options?.targetPrevalence !== undefined && options?.targetPrevalence !== null
+      ? options.targetPrevalence
+      : null;
+
+  const b2 = beta * beta;
+  let fbeta = 0;
+  if (weights === null && targetPrevalence === null) {
+    const denom = (1 + b2) * tp + b2 * fn + fp;
+    fbeta = tp > 0 && denom > 0 ? ((1 + b2) * tp) / denom : 0;
+  } else {
+    let posW = 0;
+    let negW = 0;
+    let tpW = 0;
+    let fpW = 0;
+    for (let i = 0; i < yTrue.length; i += 1) {
+      const w = weights === null ? 1.0 : weights[i];
+      if (yTrue[i]) {
+        posW += w;
+        if (yScore[i] >= threshold) tpW += w;
+      } else {
+        negW += w;
+        if (yScore[i] >= threshold) fpW += w;
+      }
+    }
+    if (posW > 0 && negW > 0) {
+      const tpr = tpW / posW;
+      const fpr = fpW / negW;
+      if (tpr > 0) {
+        if (targetPrevalence !== null) {
+          const num = (1 + b2) * targetPrevalence * tpr;
+          const denom =
+            b2 * targetPrevalence +
+            targetPrevalence * tpr +
+            (1 - targetPrevalence) * fpr;
+          fbeta = denom > 0 ? num / denom : 0;
+        } else {
+          const negToPos = negW / posW;
+          const denom = b2 + tpr + negToPos * fpr;
+          fbeta = denom > 0 ? ((1 + b2) * tpr) / denom : 0;
+        }
+      }
+    }
+  }
+
   return { tp, fp, fn, tn, precision, recall, specificity, fbeta };
 }
 
 export function fbetaChanceBaseline(
   positives: number,
   negatives: number,
-  beta = 2.0
+  beta = 2.0,
+  targetPrevalence?: number | null
 ): number | null {
   if (positives <= 0 || negatives <= 0) return null;
   const b2 = beta * beta;
+  if (targetPrevalence !== undefined && targetPrevalence !== null) {
+    if (
+      !Number.isFinite(targetPrevalence) ||
+      targetPrevalence <= 0 ||
+      targetPrevalence >= 1
+    ) {
+      return null;
+    }
+    const num = (1 + b2) * targetPrevalence;
+    return num / (num + (1 - targetPrevalence));
+  }
   const num = (1 + b2) * positives;
   return num / (num + negatives);
 }
@@ -151,43 +283,63 @@ export function chanceAdjustedFbeta(
   rawFbeta: number,
   positives: number,
   negatives: number,
-  beta = 2.0
+  beta = 2.0,
+  targetPrevalence?: number | null
 ): number | null {
-  const c0 = fbetaChanceBaseline(positives, negatives, beta);
+  const c0 = fbetaChanceBaseline(positives, negatives, beta, targetPrevalence);
   if (c0 === null) return null;
-  if (c0 >= 1) return 0;
-  return Math.max(0, Math.min(1, (rawFbeta - c0) / (1 - c0)));
+  const b2 = beta * beta;
+  const oneMinusC0 =
+    targetPrevalence !== undefined && targetPrevalence !== null
+      ? (1 - targetPrevalence) /
+        ((1 + b2) * targetPrevalence + (1 - targetPrevalence))
+      : negatives / ((1 + b2) * positives + negatives);
+  const tol = Math.min(1e-12, 0.25 * oneMinusC0);
+  if (rawFbeta <= c0 + tol) return 0;
+  if (rawFbeta >= 1 || oneMinusC0 <= 0) return 1;
+  return Math.min(1, (rawFbeta - c0) / oneMinusC0);
 }
 
 export type RocPoint = { fpr: number; tpr: number; threshold: number };
 
 export function computeRocCurve(
   yTrue: readonly (0 | 1)[],
-  yScore: readonly number[]
+  yScore: readonly number[],
+  sampleWeight?: readonly number[] | null
 ): RocPoint[] {
-  let totalPos = 0;
-  for (const y of yTrue) if (y) totalPos += 1;
-  const totalNeg = yTrue.length - totalPos;
-  if (totalPos === 0 || totalNeg === 0) return [];
+  const weights =
+    sampleWeight !== undefined && sampleWeight !== null ? sampleWeight : null;
+  let totalPosW = 0;
+  let totalNegW = 0;
+  for (let i = 0; i < yTrue.length; i += 1) {
+    const w = weights === null ? 1.0 : weights[i];
+    if (yTrue[i]) totalPosW += w;
+    else totalNegW += w;
+  }
+  if (totalPosW <= 0 || totalNegW <= 0) return [];
 
   const paired = yTrue
-    .map((y, idx) => ({ y, score: yScore[idx] }))
+    .map((y, idx) => ({
+      y,
+      score: yScore[idx],
+      w: weights === null ? 1.0 : weights[idx],
+    }))
     .sort((a, b) => b.score - a.score);
 
   const points: RocPoint[] = [{ fpr: 0, tpr: 0, threshold: 1.01 }];
-  let tp = 0;
-  let fp = 0;
+  let tpW = 0;
+  let fpW = 0;
   let i = 0;
   while (i < paired.length) {
     const thr = paired[i].score;
     while (i < paired.length && paired[i].score === thr) {
-      if (paired[i].y) tp += 1;
-      else fp += 1;
+      if (paired[i].y) tpW += paired[i].w;
+      else fpW += paired[i].w;
       i += 1;
     }
     points.push({
-      fpr: fp / totalNeg,
-      tpr: tp / totalPos,
+      fpr: Math.min(1, fpW / totalNegW),
+      tpr: Math.min(1, tpW / totalPosW),
       threshold: thr,
     });
   }
@@ -224,21 +376,31 @@ export function auditRoundEntry(
 ): EntryAuditResult {
   const rule = evidence.scoring_rule;
   const aurocWeight = rule.auroc?.weight ?? 0.8;
-  const aurocCurve: QualityCurve = rule.auroc?.curve ?? {
-    chance: 0.5,
-    knee: 0.8,
-    knee_value: 0.8,
-    curvature: 2.0,
-  };
+  const aurocCurve: QualityCurve =
+    rule.auroc?.curve ??
+    rule.curve ?? {
+      chance: 0.5,
+      knee: 0.8,
+      knee_value: 0.8,
+      curvature: 2.0,
+    };
   const fbetaWeight = rule.fbeta?.weight ?? 0.2;
   const beta = rule.fbeta?.beta ?? 2.0;
   const threshold = thresholdOverride ?? rule.fbeta?.threshold ?? 0.5;
-  const fbetaCurve: QualityCurve = rule.fbeta?.curve ?? {
-    chance: 0.0,
-    knee: 0.6,
-    knee_value: 0.8,
-    curvature: 2.0,
-  };
+  const targetPrevalence = rule.fbeta?.target_prevalence ?? null;
+  const healthyNegativeWeight = rule.healthy_negative_weight ?? null;
+  const fbetaCurve: QualityCurve =
+    rule.fbeta?.curve ??
+    rule.curve ?? {
+      chance: 0.0,
+      knee: 0.6,
+      knee_value: 0.8,
+      curvature: 2.0,
+    };
+
+  const isCampaignNegative = evidence.items.map((item) =>
+    evidence.labels.every((lbl) => !item.labels[lbl])
+  );
 
   const results: Record<string, LabelAuditResult> = {};
   const labelAggregation = rule.label_aggregation ?? "arithmetic";
@@ -264,17 +426,26 @@ export function auditRoundEntry(
 
     const positives = yTrue.reduce<number>((acc, y) => acc + y, 0);
     const negatives = yTrue.length - positives;
+    const sampleWeight = stratifiedNegativeWeights(
+      yTrue,
+      isCampaignNegative,
+      healthyNegativeWeight
+    );
     const maxFpr =
       rule.metric === "auroc"
         ? (rule.max_fpr ?? 1.0)
         : (rule.auroc?.max_fpr ?? 1.0);
-    const auroc = binaryAuroc(yTrue, yScore, maxFpr);
-    const confusion = confusionAtThreshold(yTrue, yScore, threshold, beta);
+    const auroc = binaryAuroc(yTrue, yScore, maxFpr, sampleWeight);
+    const confusion = confusionAtThreshold(yTrue, yScore, threshold, beta, {
+      sampleWeight,
+      targetPrevalence,
+    });
     const adjustedFbeta = chanceAdjustedFbeta(
       confusion.fbeta,
       positives,
       negatives,
-      beta
+      beta,
+      targetPrevalence
     );
     const qAuroc = auroc === null ? null : qualityCurve(auroc, aurocCurve);
     const qFbeta =
@@ -310,7 +481,7 @@ export function auditRoundEntry(
       qFbeta,
       q,
       confusion,
-      roc: computeRocCurve(yTrue, yScore),
+      roc: computeRocCurve(yTrue, yScore, sampleWeight),
     };
   }
 
@@ -320,7 +491,10 @@ export function auditRoundEntry(
       if (usedTerms.some((t) => t.q <= 0)) {
         rawQuality = 0;
       } else {
-        const logSum = usedTerms.reduce((acc, t) => acc + t.w * Math.log(t.q), 0);
+        const logSum = usedTerms.reduce(
+          (acc, t) => acc + t.w * Math.log(t.q),
+          0
+        );
         rawQuality = Math.max(0, Math.min(1, Math.exp(logSum / weightTotal)));
       }
     } else {
