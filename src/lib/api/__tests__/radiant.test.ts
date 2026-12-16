@@ -50,6 +50,15 @@ describe("audit-math", () => {
   it("computes exact binary AUROC with midpoint tie handling", () => {
     const auroc = binaryAuroc([1, 1, 0, 0], [0.9, 0.5, 0.5, 0.1]);
     expect(auroc).toBeCloseTo(0.875, 6);
+
+    // McClish partial AUROC (max_fpr = 0.3): perfect=1.0, constant=0.5, low-FPR separation beats high-FPR-only separation.
+    expect(binaryAuroc([0, 0, 0, 1, 1], [0.1, 0.2, 0.3, 0.8, 0.9], 0.3)).toBeCloseTo(1.0, 6);
+    expect(binaryAuroc([0, 0, 0, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.5], 0.3)).toBeCloseTo(0.5, 6);
+    const yTrue = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as const;
+    const scoresA = [0.99, 0.35, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05];
+    const scoresB = [0.75, 0.7, 0.95, 0.9, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05];
+    expect(binaryAuroc(yTrue, scoresA, 0.3)).toBeCloseTo(0.5 * (1 + (0.15 - 0.045) / 0.255), 6);
+    expect(binaryAuroc(yTrue, scoresB, 0.3)).toBeCloseTo(0.5 * (1 - 0.045 / 0.255), 6);
   });
 
   it("matches RADiant quality_curve piecewise diminishing returns", () => {
@@ -58,6 +67,18 @@ describe("audit-math", () => {
     expect(qualityCurve(0.65, curve)).toBeCloseTo(0.4, 6);
     expect(qualityCurve(0.8, curve)).toBeCloseTo(0.8, 6);
     expect(qualityCurve(0.9, curve)).toBeCloseTo(0.95, 6);
+
+    const parabolic = {
+      chance: 0.5,
+      knee: 0.9,
+      knee_value: 0.8,
+      lower_curvature: 2.0,
+      curvature: 2.0,
+    };
+    expect(qualityCurve(0.6, parabolic)).toBeCloseTo(0.05, 6);
+    expect(qualityCurve(0.8, parabolic)).toBeCloseTo(0.45, 6);
+    expect(qualityCurve(0.9, parabolic)).toBeCloseTo(0.8, 6);
+    expect(qualityCurve(0.95, parabolic)).toBeCloseTo(0.95, 6);
   });
 
   it("computes confusion matrix and chance-adjusted F2-beta", () => {
@@ -69,6 +90,322 @@ describe("audit-math", () => {
     const adj = chanceAdjustedFbeta(cm.fbeta, 2, 2, 2);
     expect(adj).toBeGreaterThanOrEqual(0);
     expect(adj).toBeLessThanOrEqual(1);
+  });
+
+  it("supports geometric label aggregation and zeroes ignored labels", () => {
+    const baseEvidence: Parameters<typeof auditRoundEntry>[0] = {
+      evidence_version: 1,
+      round_id: 1,
+      campaign_id: "testnet-cxr-001",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 100,
+      manifest_hash: "sha256:" + "0".repeat(64),
+      labels: ["tb", "silicosis"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.01,
+      leader_submission_id: null,
+      winner_submission_id: null,
+      leader_quality: null,
+      overtaken: false,
+      eligible_labels: ["tb", "silicosis"],
+      skipped_labels: [],
+      started_at: null,
+      settled_at: null,
+      items: [
+        { opaque_item_id: "i0", labels: { tb: 1, silicosis: 1 } },
+        { opaque_item_id: "i1", labels: { tb: 1, silicosis: 0 } },
+        { opaque_item_id: "i2", labels: { tb: 0, silicosis: 1 } },
+        { opaque_item_id: "i3", labels: { tb: 0, silicosis: 0 } },
+      ],
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc",
+        label_aggregation: "geometric",
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        overtake_epsilon: 0.01,
+        auroc: {
+          weight: 1.0,
+          curve: {
+            chance: 0.5,
+            knee: 0.9,
+            knee_value: 0.8,
+            lower_curvature: 2.0,
+            curvature: 2.0,
+          },
+        },
+      },
+      entries: [],
+    };
+
+    const baseEntry = {
+      round_id: 1,
+      sha256: "sha256:" + "a".repeat(64),
+      hotkey: "5Test",
+      role: "challenger" as const,
+      status: "scored" as const,
+      reason_code: null,
+      speed_score: 1,
+      cost_score: 1,
+      host_load_s: 2,
+      host_eval_s: 8,
+      sandbox_wall_s: 10,
+      cost_usd: 0.01,
+      gpu_requested: "T4",
+      gpu_observed: "T4",
+      cpus_requested: 2,
+      memory_mib_requested: 4096,
+      failed_items: 0,
+      commit_block: 100,
+      quality_breakdown: null,
+      per_label_metrics: {},
+      completed_at: null,
+    };
+
+    const specialist = auditRoundEntry(baseEvidence, {
+      ...baseEntry,
+      entry_id: 1,
+      submission_id: 1,
+      quality_score: 0,
+      final_score: 0,
+      predictions: {
+        i0: { tb: 0.9, silicosis: 0.0 },
+        i1: { tb: 0.9, silicosis: 0.0 },
+        i2: { tb: 0.1, silicosis: 0.0 },
+        i3: { tb: 0.1, silicosis: 0.0 },
+      },
+    });
+    expect(specialist.recomputedQuality).toBe(0);
+
+    const balanced = auditRoundEntry(baseEvidence, {
+      ...baseEntry,
+      entry_id: 2,
+      submission_id: 2,
+      quality_score: 0.3125,
+      final_score: 0.3125,
+      predictions: {
+        i0: { tb: 0.9, silicosis: 0.9 },
+        i1: { tb: 0.4, silicosis: 0.6 },
+        i2: { tb: 0.6, silicosis: 0.4 },
+        i3: { tb: 0.1, silicosis: 0.1 },
+      },
+    });
+    expect(balanced.recomputedQuality).toBeCloseTo(0.3125, 6);
+  });
+
+  it("matches validator prevalence-adjusted F2, healthy-stratified pAUROC(0.30), and extreme ULP bounds", () => {
+    // 1) Prevalence-adjusted F2 identity & overflagger penalty at target_prevalence = 0.05
+    const yTrue = [
+      ...Array.from({ length: 15 }, () => 1 as const),
+      ...Array.from({ length: 85 }, () => 0 as const),
+    ];
+    const overflagScores = [
+      ...Array.from({ length: 15 }, () => 0.8),
+      ...Array.from({ length: 26 }, () => 0.3),
+      ...Array.from({ length: 59 }, () => 0.05),
+    ];
+    const emp = confusionAtThreshold(yTrue, overflagScores, 0.2, 2.0);
+    const samePrev = confusionAtThreshold(yTrue, overflagScores, 0.2, 2.0, {
+      targetPrevalence: 0.15,
+    });
+    expect(samePrev.fbeta).toBeCloseTo(emp.fbeta, 9);
+
+    const adjOver = confusionAtThreshold(yTrue, overflagScores, 0.2, 2.0, {
+      targetPrevalence: 0.05,
+    });
+    expect(emp.fbeta).toBeGreaterThan(0.74);
+    expect(adjOver.fbeta).toBeLessThan(0.48);
+
+    // Extreme target_prevalence ULP check: all-positive -> 0, perfect -> 1
+    const extPi = 0.999999999999;
+    const extAllPos = confusionAtThreshold([1, 0], [1, 1], 0.5, 2.0, {
+      targetPrevalence: extPi,
+    });
+    expect(chanceAdjustedFbeta(extAllPos.fbeta, 1, 1, 2.0, extPi)).toBe(0);
+    expect(chanceAdjustedFbeta(1.0, 1, 1, 2.0, extPi)).toBe(1);
+
+    // 2) Full testnet-cxr-002 clinical auditRoundEntry parity (70/30 neg weight, pAUROC(0.30), F2(0.05)@0.20, geometric)
+    const labels = ["tuberculosis", "silicosis", "pneumonia", "fibrosis"];
+    const items: Array<{ opaque_item_id: string; labels: Record<string, 0 | 1> }> = [];
+    let idx = 0;
+    for (let k = 0; k < 50; k += 1) {
+      items.push({
+        opaque_item_id: `i${idx++}`,
+        labels: Object.fromEntries(labels.map((l) => [l, 0 as 0 | 1])),
+      });
+    }
+    for (const lbl of labels) {
+      for (let k = 0; k < 10; k += 1) {
+        items.push({
+          opaque_item_id: `i${idx++}`,
+          labels: Object.fromEntries(
+            labels.map((l) => [l, (l === lbl ? 1 : 0) as 0 | 1])
+          ),
+        });
+      }
+    }
+    for (const pair of [
+      ["tuberculosis", "silicosis"],
+      ["pneumonia", "fibrosis"],
+    ]) {
+      for (let k = 0; k < 5; k += 1) {
+        items.push({
+          opaque_item_id: `i${idx++}`,
+          labels: Object.fromEntries(
+            labels.map((l) => [l, (pair.includes(l) ? 1 : 0) as 0 | 1])
+          ),
+        });
+      }
+    }
+
+    const evidence: Parameters<typeof auditRoundEntry>[0] = {
+      evidence_version: 1,
+      round_id: 2,
+      campaign_id: "testnet-cxr-002",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 200,
+      manifest_hash: "sha256:" + "1".repeat(64),
+      labels,
+      prediction_decimals: 3,
+      overtake_epsilon: 0.01,
+      leader_submission_id: null,
+      winner_submission_id: null,
+      leader_quality: null,
+      overtaken: false,
+      eligible_labels: labels,
+      skipped_labels: [],
+      started_at: null,
+      settled_at: null,
+      items,
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc_fbeta",
+        label_aggregation: "geometric",
+        healthy_negative_weight: 0.7,
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        overtake_epsilon: 0.01,
+        min_crown_quality: 0.4,
+        auroc: {
+          weight: 0.6,
+          max_fpr: 0.3,
+          curve: {
+            chance: 0.5,
+            knee: 0.85,
+            knee_value: 0.7,
+            lower_curvature: 2.0,
+            curvature: 2.0,
+          },
+        },
+        fbeta: {
+          weight: 0.4,
+          beta: 2.0,
+          threshold: 0.2,
+          target_prevalence: 0.05,
+          curve: {
+            chance: 0.0,
+            knee: 0.8,
+            knee_value: 0.8,
+            lower_curvature: 2.0,
+            curvature: 2.0,
+          },
+        },
+      },
+      entries: [],
+    };
+
+    const baseEntry = {
+      entry_id: 1,
+      round_id: 2,
+      submission_id: 10,
+      sha256: "sha256:" + "b".repeat(64),
+      hotkey: "5Clin",
+      role: "challenger" as const,
+      status: "scored" as const,
+      reason_code: null,
+      speed_score: 1,
+      cost_score: 1,
+      host_load_s: 2,
+      host_eval_s: 8,
+      sandbox_wall_s: 10,
+      cost_usd: 0.01,
+      gpu_requested: "T4",
+      gpu_observed: "T4",
+      cpus_requested: 2,
+      memory_mib_requested: 4096,
+      failed_items: 0,
+      commit_block: 200,
+      quality_breakdown: null,
+      per_label_metrics: {},
+      completed_at: null,
+    };
+
+    // Constant predictor -> exact 0.0
+    const constRes = auditRoundEntry(evidence, {
+      ...baseEntry,
+      quality_score: 0,
+      final_score: 0,
+      predictions: Object.fromEntries(
+        items.map((it) => [
+          it.opaque_item_id,
+          Object.fromEntries(labels.map((l) => [l, 0.2])),
+        ])
+      ),
+    });
+    expect(constRes.recomputedQuality).toBe(0);
+
+    // Oracle abnormal-only single-head detector -> matches Python Q = 0.198827 (< 0.40 floor!)
+    const abnRes = auditRoundEntry(evidence, {
+      ...baseEntry,
+      quality_score: 0.198827,
+      final_score: 0.198827,
+      predictions: Object.fromEntries(
+        items.map((it) => {
+          const isSick = Object.values(it.labels).some((v) => v === 1);
+          return [
+            it.opaque_item_id,
+            Object.fromEntries(labels.map((l) => [l, isSick ? 0.9 : 0.05])),
+          ];
+        })
+      ),
+    });
+    expect(abnRes.recomputedQuality).toBeCloseTo(0.198827, 6);
+    expect(abnRes.qualityDelta!).toBeLessThanOrEqual(1e-6);
+    expect(abnRes.labels.tuberculosis?.auroc).toBeCloseTo(0.705882, 5);
+    expect(abnRes.labels.tuberculosis?.fbeta).toBeCloseTo(0.46729, 5);
+    expect(abnRes.labels.tuberculosis?.adjustedFbeta).toBeCloseTo(0.327103, 5);
+
+    // Parser test for testnet-cxr-002 manifest fields
+    const parsed = parseCampaign({
+      campaign_id: "testnet-cxr-002",
+      title: "Testnet 002",
+      status: "open",
+      manifest_hash: "sha256:" + "2".repeat(64),
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "testnet-cxr-002",
+        labels,
+        rounds: {
+          round_sample_size: 100,
+          min_positives_per_label: 15,
+          min_negatives_per_label: 50,
+          sampling: {
+            policy: "balanced-v2",
+            normal_reserve_share: 0.4,
+            single_label_share: 0.5,
+            multi_label_share: 0.2,
+            fill_mode: "normal_first",
+            min_normal_studies: 35,
+          },
+        },
+        scoring_rule: evidence.scoring_rule,
+      },
+    });
+    expect(parsed.manifest.scoring_rule.healthy_negative_weight).toBe(0.7);
+    expect(parsed.manifest.scoring_rule.fbeta?.target_prevalence).toBe(0.05);
+    expect(parsed.manifest.scoring_rule.auroc?.max_fpr).toBe(0.3);
+    expect(parsed.manifest.rounds.sampling?.min_normal_studies).toBe(35);
+    expect(parsed.manifest.rounds.sampling?.fill_mode).toBe("normal_first");
   });
 });
 

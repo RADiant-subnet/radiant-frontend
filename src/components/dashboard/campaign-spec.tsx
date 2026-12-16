@@ -125,16 +125,34 @@ export function CampaignMetadata({
           {qualityGated ? (
             <Row label="Scoring rule">
               <span className="text-secondary">
-                {rule.name} (speed &amp; cost quality-gated by Q)
+                {rule.name} (speed &amp; cost quality-gated by Q
+                {rule.label_aggregation === "geometric"
+                  ? " · geometric label mean"
+                  : ""}
+                {rule.healthy_negative_weight !== undefined
+                  ? ` · ${Math.round(rule.healthy_negative_weight * 100)}/${Math.round((1 - rule.healthy_negative_weight) * 100)} neg weighting`
+                  : ""}
+                )
               </span>
             </Row>
           ) : null}
           {rule.auroc ? (
-            <Row label="AUROC component">
+            <Row
+              label={
+                rule.auroc.max_fpr !== undefined && rule.auroc.max_fpr < 1
+                  ? `pAUROC (FPR ≤ ${rule.auroc.max_fpr})`
+                  : "AUROC component"
+              }
+            >
               <span className="tabular-nums text-secondary">
                 weight {formatPercent(rule.auroc.weight, 0)} · chance{" "}
                 {rule.auroc.curve.chance} · knee {rule.auroc.curve.knee} →{" "}
-                {rule.auroc.curve.knee_value} (p={rule.auroc.curve.curvature})
+                {rule.auroc.curve.knee_value} (
+                {rule.auroc.curve.lower_curvature &&
+                rule.auroc.curve.lower_curvature > 1
+                  ? `α=${rule.auroc.curve.lower_curvature}, `
+                  : ""}
+                p={rule.auroc.curve.curvature})
               </span>
             </Row>
           ) : null}
@@ -142,8 +160,11 @@ export function CampaignMetadata({
             <Row label="Chance-adjusted F-beta">
               <span className="tabular-nums text-secondary">
                 weight {formatPercent(rule.fbeta.weight, 0)} · β=
-                {rule.fbeta.beta} · threshold {rule.fbeta.threshold} · knee{" "}
-                {rule.fbeta.curve.knee} → {rule.fbeta.curve.knee_value}
+                {rule.fbeta.beta} · threshold {rule.fbeta.threshold}
+                {rule.fbeta.target_prevalence !== undefined
+                  ? ` · π*=${formatPercent(rule.fbeta.target_prevalence, 0)}`
+                  : ""}{" "}
+                · knee {rule.fbeta.curve.knee} → {rule.fbeta.curve.knee_value}
               </span>
             </Row>
           ) : null}
@@ -192,8 +213,14 @@ export function CampaignMetadata({
             <span className="tabular-nums text-secondary">
               {rounds.round_sample_size} studies/round · ≥
               {rounds.min_positives_per_label} pos / ≥
-              {rounds.min_negatives_per_label} neg per label · cohort{" "}
-              {rounds.round_size}–{rounds.round_max_size}
+              {rounds.min_negatives_per_label} neg per label
+              {rounds.sampling?.min_normal_studies
+                ? ` · ≥${rounds.sampling.min_normal_studies} all-zero`
+                : ""}
+              {rounds.sampling?.fill_mode === "normal_first"
+                ? " (normal-first)"
+                : ""}{" "}
+              · cohort {rounds.round_size}–{rounds.round_max_size}
             </span>
           </Row>
         </Panel>

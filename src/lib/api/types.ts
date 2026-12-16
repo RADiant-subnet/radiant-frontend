@@ -42,6 +42,7 @@ export type QualityCurve = {
   chance: number;
   knee: number;
   knee_value: number;
+  lower_curvature?: number;
   curvature: number;
 };
 
@@ -87,10 +88,20 @@ export type CampaignManifest = {
     round_sample_size: number;
     min_positives_per_label: number;
     min_negatives_per_label: number;
+    sampling?: {
+      policy: string;
+      normal_reserve_share: number;
+      single_label_share: number;
+      multi_label_share: number;
+      fill_mode: string;
+      min_normal_studies?: number;
+    };
   };
   scoring_rule: {
     name?: string;
     metric: "auroc" | "fbeta" | "auroc_fbeta" | string;
+    label_aggregation?: "arithmetic" | "geometric" | string;
+    healthy_negative_weight?: number;
     weights: {
       quality: number;
       speed: number;
@@ -99,14 +110,18 @@ export type CampaignManifest = {
     overtake_epsilon: number;
     min_crown_quality?: number;
     label_weights?: Record<string, number>;
+    max_fpr?: number;
+    curve?: QualityCurve;
     auroc?: {
       weight: number;
+      max_fpr?: number;
       curve: QualityCurve;
     };
     fbeta?: {
       weight: number;
       beta: number;
       threshold: number;
+      target_prevalence?: number;
       curve: QualityCurve;
     };
   };
@@ -183,8 +198,11 @@ export type LeaderHistoryResponse = {
 
 export type QualityBreakdown = {
   metric: "auroc_fbeta";
+  label_aggregation?: string;
+  healthy_negative_weight?: number;
   auroc: {
     weight: number | null;
+    max_fpr?: number;
     mean_raw: number | null;
     quality_score: number | null;
   };
@@ -192,6 +210,7 @@ export type QualityBreakdown = {
     weight: number | null;
     beta: number | null;
     threshold: number | null;
+    target_prevalence?: number;
     mean_raw: number | null;
     mean_adjusted: number | null;
     quality_score: number | null;
@@ -207,11 +226,16 @@ export type PerLabelMetric = {
   positives: number;
   negatives: number;
   auroc?: number;
+  max_fpr?: number;
   q_auroc?: number;
   fbeta?: number;
+  target_prevalence?: number;
   chance_baseline?: number;
   adjusted_fbeta?: number;
   q_fbeta?: number;
+  healthy_negative_weight?: number;
+  healthy_negatives?: number;
+  other_disease_negatives?: number;
   q?: number;
 };
 
