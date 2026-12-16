@@ -78,7 +78,7 @@ export type CampaignManifest = {
   };
   harness: {
     input_dtype?: string;
-    max_batch_size: number;
+    max_batch_size?: number;
     prediction_decimals: number;
   };
   rounds: {
@@ -242,7 +242,7 @@ export type PerLabelMetric = {
 export type RoundStatus = "running" | "completed" | "void" | string;
 export type EntryRole = "leader" | "challenger" | string;
 export type EntryStatus =
-  "pending" | "running" | "scored" | "failed" | "infra_failed" | string;
+  "pending" | "running" | "scored" | "failed" | "score_drift" | "infra_failed" | string;
 
 export type RoundEntry = {
   entry_id: number;

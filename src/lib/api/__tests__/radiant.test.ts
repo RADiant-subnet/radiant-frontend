@@ -941,3 +941,66 @@ describe("campaign status lifecycle", () => {
     ).toBe(false);
   });
 });
+
+describe("single-image inference API & score_drift status", () => {
+  it("omits max_batch_size when absent and preserves score_drift round entries", () => {
+    const camp = parseCampaign({
+      campaign_id: "testnet-cxr-002",
+      title: "Testnet CXR 002",
+      status: "open",
+      manifest_version: 1,
+      manifest_hash: "sha256:" + "a".repeat(64),
+      manifest: {
+        campaign_id: "testnet-cxr-002",
+        labels: ["tuberculosis"],
+        harness: {
+          input_dtype: "uint16",
+          prediction_decimals: 3,
+        },
+      },
+    });
+    expect(camp.manifest.harness.max_batch_size).toBeUndefined();
+    expect(camp.manifest.harness.input_dtype).toBe("uint16");
+
+    const detail = parseRoundDetail({
+      round_id: 7,
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 100,
+      overtaken: false,
+      winner_submission_id: null,
+      entries: [
+        {
+          entry_id: 1,
+          round_id: 7,
+          submission_id: 42,
+          sha256: "sha256:" + "9".repeat(64),
+          hotkey: "5Drift",
+          role: "challenger",
+          status: "score_drift",
+          reason_code: "SCORE_DRIFT",
+          quality_score: 0.0,
+          speed_score: 0.0,
+          cost_score: 0.0,
+          final_score: 0.0,
+        },
+      ],
+    });
+    expect(detail.entries[0].status).toBe("score_drift");
+    expect(detail.entries[0].reason_code).toBe("SCORE_DRIFT");
+    expect(detail.entries[0].final_score).toBe(0.0);
+
+    const outcome = describeRoundOutcome(
+      {
+        status: "completed",
+        overtaken: false,
+        winner_submission_id: 42,
+        void_reason: null,
+        entries: [{ ...detail.entries[0], role: "leader" }],
+      },
+      0.4
+    );
+    expect(outcome.label).toBe("Retained");
+    expect(outcome.hint).toContain("Leader drifted");
+  });
+});

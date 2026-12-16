@@ -251,9 +251,11 @@ export function CampaignMetadata({
         </GridTile>
         <GridTile label="Harness contract">
           <span className="text-secondary">
-            {manifest.harness.input_dtype ?? "uint16"} · max batch{" "}
-            {manifest.harness.max_batch_size} ·{" "}
-            {manifest.harness.prediction_decimals} decimals
+            {manifest.harness.input_dtype ?? "uint16"} ·{" "}
+            {manifest.harness.max_batch_size != null
+              ? `max batch ${manifest.harness.max_batch_size}`
+              : "single-image /inference (3 shuffled passes)"}{" "}
+            · {manifest.harness.prediction_decimals} decimals
           </span>
         </GridTile>
         <GridTile label="Gate rules">
