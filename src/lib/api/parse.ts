@@ -75,6 +75,7 @@ function asCampaignStatus(value: unknown): CampaignStatus {
   if (
     value === "draft" ||
     value === "open" ||
+    value === "submissions_closed" ||
     value === "closed" ||
     value === "archived"
   ) {
@@ -276,11 +277,16 @@ export function parseCampaign(raw: unknown): Campaign {
     ? obj.submission_fee_history.map(parseFeeEntry)
     : [];
   const manifest = parseManifest(obj.manifest, campaignId);
+  const status = asCampaignStatus(obj.status);
 
   return {
     campaign_id: campaignId,
     title: asString(obj.title, campaignId),
-    status: asCampaignStatus(obj.status),
+    status,
+    accepting_submissions: asBoolean(
+      obj.accepting_submissions,
+      status === "open"
+    ),
     manifest_hash: asString(obj.manifest_hash),
     manifest,
     labels: asStringArray(obj.labels).length

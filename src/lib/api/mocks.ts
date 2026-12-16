@@ -58,6 +58,7 @@ const MOCK_CAMPAIGN: Campaign = {
   campaign_id: "testnet-cxr-01",
   title: "Testnet Chest X-Ray 01: TB, Silicosis, Pneumonia, Fibrosis",
   status: "open",
+  accepting_submissions: true,
   manifest_hash:
     "sha256:11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff",
   manifest: {

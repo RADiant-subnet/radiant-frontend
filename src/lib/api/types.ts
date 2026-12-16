@@ -18,7 +18,12 @@ export type InfoResponse = {
   fee_currency: FeeCurrency;
 };
 
-export type CampaignStatus = "draft" | "open" | "closed" | "archived";
+export type CampaignStatus =
+  "draft" | "open" | "submissions_closed" | "closed" | "archived";
+
+export function isActiveCampaignStatus(status: string): boolean {
+  return status === "open" || status === "submissions_closed";
+}
 
 export type FeeEntry = {
   amount_tao: string;
@@ -121,6 +126,7 @@ export type Campaign = {
   campaign_id: string;
   title: string;
   status: CampaignStatus;
+  accepting_submissions: boolean;
   manifest_hash: string;
   manifest: CampaignManifest;
   labels: string[];
@@ -725,7 +731,7 @@ export function isLiveCampaignPage(args: {
   submissions: readonly { state: string }[] | null;
   rounds: readonly { status: RoundStatus }[] | null;
 }): boolean {
-  if (args.campaignStatus === "open") return true;
+  if (isActiveCampaignStatus(args.campaignStatus)) return true;
   if (args.submissions === null || args.rounds === null) return true;
   if (args.submissions.some((row) => isLiveSubmissionState(row.state))) {
     return true;
