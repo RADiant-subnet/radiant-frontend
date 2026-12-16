@@ -159,9 +159,13 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
       )
     : undefined;
 
+  const aurocMaxFpr = isRecord(obj.auroc)
+    ? asNullableNumber(obj.auroc.max_fpr)
+    : null;
   const auroc = isRecord(obj.auroc)
     ? {
         weight: asNumber(obj.auroc.weight, 0.8),
+        ...(aurocMaxFpr !== null ? { max_fpr: aurocMaxFpr } : {}),
         curve: parseCurve(obj.auroc.curve),
       }
     : undefined;
@@ -187,6 +191,9 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
     overtake_epsilon: asNumber(obj.overtake_epsilon, 0.01),
     min_crown_quality: asNullableNumber(obj.min_crown_quality) ?? undefined,
     label_weights: labelWeights,
+    ...(asNullableNumber(obj.max_fpr) !== null
+      ? { max_fpr: asNullableNumber(obj.max_fpr) as number }
+      : {}),
     auroc,
     fbeta,
   };

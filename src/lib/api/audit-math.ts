@@ -22,40 +22,81 @@ export function qualityCurve(m: number, curve: QualityCurve): number {
   return qk + (1 - qk) * (1 - (1 - (clamped - k) / (1 - k)) ** p);
 }
 
-/** Exact binary ROC-AUC via Mann-Whitney U with midpoint tie handling. */
+/** Exact binary ROC-AUC (or McClish-standardized partial AUROC when `maxFpr < 1.0`). */
 export function binaryAuroc(
   yTrue: readonly (0 | 1)[],
-  yScore: readonly number[]
+  yScore: readonly number[],
+  maxFpr = 1.0
 ): number | null {
   const n = yTrue.length;
   if (n === 0 || n !== yScore.length) return null;
+  if (!Number.isFinite(maxFpr) || maxFpr <= 0 || maxFpr > 1) return null;
   let nPos = 0;
   for (const y of yTrue) if (y) nPos += 1;
   const nNeg = n - nPos;
   if (nPos === 0 || nNeg === 0) return null;
 
-  const order = Array.from({ length: n }, (_, i) => i).sort(
-    (a, b) => yScore[a] - yScore[b]
+  if (maxFpr === 1.0) {
+    const order = Array.from({ length: n }, (_, i) => i).sort(
+      (a, b) => yScore[a] - yScore[b]
+    );
+    const ranks = new Array<number>(n).fill(0);
+    let i = 0;
+    while (i < n) {
+      let j = i;
+      const val = yScore[order[i]];
+      while (j + 1 < n && yScore[order[j + 1]] === val) j += 1;
+      const avgRank = 0.5 * (i + j) + 1;
+      for (let k = i; k <= j; k += 1) {
+        ranks[order[k]] = avgRank;
+      }
+      i = j + 1;
+    }
+
+    let sumPosRanks = 0;
+    for (let idx = 0; idx < n; idx += 1) {
+      if (yTrue[idx]) sumPosRanks += ranks[idx];
+    }
+    const uStat = sumPosRanks - (nPos * (nPos + 1)) / 2;
+    return uStat / (nPos * nNeg);
+  }
+
+  const orderDesc = Array.from({ length: n }, (_, i) => i).sort(
+    (a, b) => yScore[b] - yScore[a]
   );
-  const ranks = new Array<number>(n).fill(0);
+  let tp = 0;
+  let fp = 0;
+  let prevFpr = 0;
+  let prevTpr = 0;
+  let area = 0;
   let i = 0;
   while (i < n) {
     let j = i;
-    const val = yScore[order[i]];
-    while (j + 1 < n && yScore[order[j + 1]] === val) j += 1;
-    const avgRank = 0.5 * (i + j) + 1;
+    const val = yScore[orderDesc[i]];
+    while (j + 1 < n && yScore[orderDesc[j + 1]] === val) j += 1;
     for (let k = i; k <= j; k += 1) {
-      ranks[order[k]] = avgRank;
+      if (yTrue[orderDesc[k]]) tp += 1;
+      else fp += 1;
+    }
+    const fpr = fp / nNeg;
+    const tpr = tp / nPos;
+    if (fpr <= maxFpr) {
+      area += 0.5 * (prevTpr + tpr) * (fpr - prevFpr);
+      prevFpr = fpr;
+      prevTpr = tpr;
+      if (fpr === maxFpr) break;
+    } else {
+      const frac = (maxFpr - prevFpr) / (fpr - prevFpr);
+      const interpTpr = prevTpr + frac * (tpr - prevTpr);
+      area += 0.5 * (prevTpr + interpTpr) * (maxFpr - prevFpr);
+      break;
     }
     i = j + 1;
   }
 
-  let sumPosRanks = 0;
-  for (let idx = 0; idx < n; idx += 1) {
-    if (yTrue[idx]) sumPosRanks += ranks[idx];
-  }
-  const uStat = sumPosRanks - (nPos * (nPos + 1)) / 2;
-  return uStat / (nPos * nNeg);
+  const minArea = 0.5 * maxFpr * maxFpr;
+  const maxArea = maxFpr;
+  return 0.5 * (1 + (area - minArea) / (maxArea - minArea));
 }
 
 export type ConfusionMatrix = {
@@ -223,7 +264,11 @@ export function auditRoundEntry(
 
     const positives = yTrue.reduce<number>((acc, y) => acc + y, 0);
     const negatives = yTrue.length - positives;
-    const auroc = binaryAuroc(yTrue, yScore);
+    const maxFpr =
+      rule.metric === "auroc"
+        ? (rule.max_fpr ?? 1.0)
+        : (rule.auroc?.max_fpr ?? 1.0);
+    const auroc = binaryAuroc(yTrue, yScore, maxFpr);
     const confusion = confusionAtThreshold(yTrue, yScore, threshold, beta);
     const adjustedFbeta = chanceAdjustedFbeta(
       confusion.fbeta,

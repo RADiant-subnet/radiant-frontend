@@ -101,8 +101,10 @@ export type CampaignManifest = {
     overtake_epsilon: number;
     min_crown_quality?: number;
     label_weights?: Record<string, number>;
+    max_fpr?: number;
     auroc?: {
       weight: number;
+      max_fpr?: number;
       curve: QualityCurve;
     };
     fbeta?: {
