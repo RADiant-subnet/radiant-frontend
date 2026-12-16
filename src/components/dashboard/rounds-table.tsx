@@ -19,7 +19,9 @@ export function EmptyRounds({ status }: { status: CampaignStatus }) {
       message={
         status === "open"
           ? "No evaluation rounds have started yet. Once enough qualified challengers enter the queue (or the round max wait elapses), the first round will appear here."
-          : "This campaign has no recorded evaluation rounds."
+          : status === "submissions_closed"
+            ? "No evaluation rounds have started yet. New submissions are closed; any already-queued challengers will drain into final rounds."
+            : "This campaign has no recorded evaluation rounds."
       }
     />
   );

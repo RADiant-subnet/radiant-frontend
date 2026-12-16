@@ -56,7 +56,13 @@ export function CampaignStatusChip({ status }: { status: CampaignStatus }) {
       : status === "closed" || status === "archived"
         ? "neutral"
         : "warn";
-  return <Chip tone={tone} label={status} pulse={status === "open"} />;
+  return (
+    <Chip
+      tone={tone}
+      label={status.replaceAll("_", " ")}
+      pulse={status === "open"}
+    />
+  );
 }
 
 export function RoundStatusChip({ status }: { status: RoundStatus }) {

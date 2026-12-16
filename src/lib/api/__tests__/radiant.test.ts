@@ -44,6 +44,7 @@ import {
   minCrownQualityFor,
 } from "@/lib/api/scoring";
 import { buildSubmissionsView } from "@/lib/api/submissions-view";
+import { isActiveCampaignStatus, isLiveCampaignPage } from "@/lib/api/types";
 
 describe("audit-math", () => {
   it("computes exact binary AUROC with midpoint tie handling", () => {
@@ -548,5 +549,58 @@ describe("scoring v2 & vacant crown outcomes", () => {
     );
     expect(defended.kind).toBe("defended");
     expect(defended.label).toBe("Defended");
+  });
+});
+
+describe("campaign status lifecycle", () => {
+  it("parses submissions_closed campaigns as active and non-accepting", () => {
+    const draining = parseCampaign({
+      campaign_id: "testnet-cxr-001",
+      title: "Testnet CXR 001",
+      status: "submissions_closed",
+      accepting_submissions: false,
+      manifest_hash: "sha256:" + "4".repeat(64),
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "testnet-cxr-001",
+        labels: ["tuberculosis"],
+      },
+    });
+    expect(draining.status).toBe("submissions_closed");
+    expect(draining.accepting_submissions).toBe(false);
+
+    const legacyClosedSubs = parseCampaign({
+      campaign_id: "testnet-cxr-002",
+      status: "submissions_closed",
+    });
+    expect(legacyClosedSubs.status).toBe("submissions_closed");
+    expect(legacyClosedSubs.accepting_submissions).toBe(false);
+
+    const openCampaign = parseCampaign({
+      campaign_id: "testnet-cxr-003",
+      status: "open",
+    });
+    expect(openCampaign.accepting_submissions).toBe(true);
+
+    expect(isActiveCampaignStatus("open")).toBe(true);
+    expect(isActiveCampaignStatus("submissions_closed")).toBe(true);
+    expect(isActiveCampaignStatus("draft")).toBe(false);
+    expect(isActiveCampaignStatus("closed")).toBe(false);
+    expect(isActiveCampaignStatus("archived")).toBe(false);
+
+    expect(
+      isLiveCampaignPage({
+        campaignStatus: "submissions_closed",
+        submissions: [],
+        rounds: [],
+      })
+    ).toBe(true);
+    expect(
+      isLiveCampaignPage({
+        campaignStatus: "closed",
+        submissions: [],
+        rounds: [],
+      })
+    ).toBe(false);
   });
 });

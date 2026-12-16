@@ -23,43 +23,59 @@ import { getCampaigns, getInfo, getWeights } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
 import { formatAllowedGpus, formatPercent } from "@/lib/api/format";
 import { campaignHref } from "@/lib/routes";
-import type { Campaign, CampaignStatus, WeightSet } from "@/lib/api/types";
+import {
+  isActiveCampaignStatus,
+  type Campaign,
+  type CampaignStatus,
+  type WeightSet,
+} from "@/lib/api/types";
 
 function msAt(iso: string): number {
   const ms = new Date(iso).getTime();
   return Number.isNaN(ms) ? 0 : ms;
 }
 
-function byNewest(a: Campaign, b: Campaign): number {
+function byActiveOrder(a: Campaign, b: Campaign): number {
+  const rank = (status: CampaignStatus) =>
+    status === "open" ? 0 : status === "submissions_closed" ? 1 : 2;
+  const rankDiff = rank(a.status) - rank(b.status);
+  if (rankDiff !== 0) return rankDiff;
   return msAt(b.created_at) - msAt(a.created_at);
 }
 
 const GROUPS: {
-  status: CampaignStatus;
+  id: string;
+  statuses: readonly CampaignStatus[];
+  active?: boolean;
   title: string;
   subtitle: string;
   icon: DashboardIcon;
 }[] = [
   {
-    status: "open",
+    id: "active",
+    statuses: ["open", "submissions_closed"],
+    active: true,
     title: "Active Campaigns",
-    subtitle: "Accepting on-chain submissions and scheduled evaluation rounds",
+    subtitle: "Live evaluation rounds and active subnet emissions",
     icon: CircleDot,
   },
   {
-    status: "draft",
+    id: "draft",
+    statuses: ["draft"],
     title: "Upcoming",
     subtitle: "Configured campaigns awaiting activation block",
     icon: CalendarClock,
   },
   {
-    status: "closed",
+    id: "closed",
+    statuses: ["closed"],
     title: "Closed",
     subtitle: "Completed campaigns retained for public audit and downloads",
     icon: Archive,
   },
   {
-    status: "archived",
+    id: "archived",
+    statuses: ["archived"],
     title: "Archived",
     subtitle: "Historical campaign records",
     icon: Archive,
@@ -90,7 +106,7 @@ function CampaignCard({
         featured ? "lg:col-span-2" : ""
       }`}
     >
-      {campaign.status === "open" ? (
+      {isActiveCampaignStatus(campaign.status) ? (
         <div
           className="h-0.5 w-full bg-linear-to-r from-accent via-gold/75 to-transparent"
           aria-hidden
@@ -259,6 +275,9 @@ export async function CampaignList() {
     }
   }
 
+  const activeCount = campaigns.filter((c) =>
+    isActiveCampaignStatus(c.status)
+  ).length;
   const openCount = campaigns.filter((c) => c.status === "open").length;
   const uniqueLabels = new Set(campaigns.flatMap((c) => c.labels));
   const burnWeight = weights
@@ -273,9 +292,13 @@ export async function CampaignList() {
         <StatTile
           icon={CircleDot}
           tone="emerald"
-          label="Open Campaigns"
-          value={<span className="tabular-nums">{openCount}</span>}
-          hint={`${campaigns.length} total campaign${campaigns.length === 1 ? "" : "s"} tracked`}
+          label="Active Campaigns"
+          value={<span className="tabular-nums">{activeCount}</span>}
+          hint={
+            openCount < activeCount
+              ? `${openCount} open for submissions · ${campaigns.length} total`
+              : `${campaigns.length} total campaign${campaigns.length === 1 ? "" : "s"} tracked`
+          }
         />
         <StatTile
           icon={Stethoscope}
@@ -322,15 +345,15 @@ export async function CampaignList() {
 
       {GROUPS.map((group) => {
         const rows = campaigns
-          .filter((campaign) => campaign.status === group.status)
-          .sort(byNewest);
+          .filter((campaign) => group.statuses.includes(campaign.status))
+          .sort(byActiveOrder);
         if (rows.length === 0) return null;
 
         const Icon = group.icon;
 
         return (
           <section
-            key={group.status}
+            key={group.id}
             aria-label={group.title}
             className="space-y-4"
           >
@@ -339,7 +362,7 @@ export async function CampaignList() {
                 <div className="flex items-center gap-2.5">
                   <Icon
                     className={`size-4 ${
-                      group.status === "open" ? "text-emerald" : "text-muted"
+                      group.active ? "text-emerald" : "text-muted"
                     }`}
                     aria-hidden
                   />
