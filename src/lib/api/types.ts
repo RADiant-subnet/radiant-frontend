@@ -242,7 +242,13 @@ export type PerLabelMetric = {
 export type RoundStatus = "running" | "completed" | "void" | string;
 export type EntryRole = "leader" | "challenger" | string;
 export type EntryStatus =
-  "pending" | "running" | "scored" | "failed" | "score_drift" | "infra_failed" | string;
+  | "pending"
+  | "running"
+  | "scored"
+  | "failed"
+  | "score_drift"
+  | "infra_failed"
+  | string;
 
 export type RoundEntry = {
   entry_id: number;
