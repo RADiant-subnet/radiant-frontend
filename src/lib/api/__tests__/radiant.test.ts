@@ -52,13 +52,27 @@ describe("audit-math", () => {
     expect(auroc).toBeCloseTo(0.875, 6);
 
     // McClish partial AUROC (max_fpr = 0.3): perfect=1.0, constant=0.5, low-FPR separation beats high-FPR-only separation.
-    expect(binaryAuroc([0, 0, 0, 1, 1], [0.1, 0.2, 0.3, 0.8, 0.9], 0.3)).toBeCloseTo(1.0, 6);
-    expect(binaryAuroc([0, 0, 0, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.5], 0.3)).toBeCloseTo(0.5, 6);
+    expect(
+      binaryAuroc([0, 0, 0, 1, 1], [0.1, 0.2, 0.3, 0.8, 0.9], 0.3)
+    ).toBeCloseTo(1.0, 6);
+    expect(
+      binaryAuroc([0, 0, 0, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.5], 0.3)
+    ).toBeCloseTo(0.5, 6);
     const yTrue = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as const;
-    const scoresA = [0.99, 0.35, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05];
-    const scoresB = [0.75, 0.7, 0.95, 0.9, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05];
-    expect(binaryAuroc(yTrue, scoresA, 0.3)).toBeCloseTo(0.5 * (1 + (0.15 - 0.045) / 0.255), 6);
-    expect(binaryAuroc(yTrue, scoresB, 0.3)).toBeCloseTo(0.5 * (1 - 0.045 / 0.255), 6);
+    const scoresA = [
+      0.99, 0.35, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05,
+    ];
+    const scoresB = [
+      0.75, 0.7, 0.95, 0.9, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05,
+    ];
+    expect(binaryAuroc(yTrue, scoresA, 0.3)).toBeCloseTo(
+      0.5 * (1 + (0.15 - 0.045) / 0.255),
+      6
+    );
+    expect(binaryAuroc(yTrue, scoresB, 0.3)).toBeCloseTo(
+      0.5 * (1 - 0.045 / 0.255),
+      6
+    );
   });
 
   it("matches RADiant quality_curve piecewise diminishing returns", () => {
@@ -226,7 +240,10 @@ describe("audit-math", () => {
 
     // 2) Full testnet-cxr-002 clinical auditRoundEntry parity (70/30 neg weight, pAUROC(0.30), F2(0.05)@0.20, geometric)
     const labels = ["tuberculosis", "silicosis", "pneumonia", "fibrosis"];
-    const items: Array<{ opaque_item_id: string; labels: Record<string, 0 | 1> }> = [];
+    const items: Array<{
+      opaque_item_id: string;
+      labels: Record<string, 0 | 1>;
+    }> = [];
     let idx = 0;
     for (let k = 0; k < 50; k += 1) {
       items.push({
@@ -374,6 +391,148 @@ describe("audit-math", () => {
     expect(abnRes.labels.tuberculosis?.auroc).toBeCloseTo(0.705882, 5);
     expect(abnRes.labels.tuberculosis?.fbeta).toBeCloseTo(0.46729, 5);
     expect(abnRes.labels.tuberculosis?.adjustedFbeta).toBeCloseTo(0.327103, 5);
+
+    // A1: weighted operating point matches weighted ROC FPR (0.30, not unweighted 35/85 = 0.4118)
+    const abnTb = abnRes.labels.tuberculosis!;
+    expect(abnTb.confusion.weightedFpr).toBeCloseTo(0.3, 6);
+    expect(abnTb.confusion.weightedSpecificity).toBeCloseTo(0.7, 6);
+    expect(1 - abnTb.confusion.specificity).toBeCloseTo(35 / 85, 6);
+    // Clinic PPV at 5% prior: (0.05 * 1.0) / (0.05 * 1.0 + 0.95 * 0.30) = 0.05 / 0.335
+    expect(abnTb.confusion.clinicPpv).toBeCloseTo(0.05 / 0.335, 6);
+    // A3: negative stratification shows 100% healthy specificity and 0% other-disease specificity
+    expect(abnTb.negativesBreakdown.healthyTotal).toBe(50);
+    expect(abnTb.negativesBreakdown.healthyFp).toBe(0);
+    expect(abnTb.negativesBreakdown.healthySpecificity).toBe(1);
+    expect(abnTb.negativesBreakdown.otherDiseaseTotal).toBe(35);
+    expect(abnTb.negativesBreakdown.otherDiseaseFp).toBe(35);
+    expect(abnTb.negativesBreakdown.otherDiseaseSpecificity).toBe(0);
+    // A4: all 6 label pairs flagged as collapsed on abnormal-only M10 detector
+    expect(abnRes.headSimilarities).toHaveLength(6);
+    expect(abnRes.headSimilarities.every((p) => p.flaggedCollapse)).toBe(true);
+    expect(abnRes.healthyStudyCount).toBe(50);
+    expect(abnRes.healthyAnyLabelFlagged).toBe(0);
+    expect(abnRes.healthyOrReferralRate).toBe(0);
+    expect(abnRes.labelAggregation).toBe("geometric");
+    expect(abnRes.minCrownQuality).toBe(0.4);
+
+    // Hybrid B (2/4 specialist + residual elimination copied identically to TB & silicosis):
+    // Flags ONLY tuberculosis <-> silicosis collapse and exposes 10/10 silicosis FP on TB.
+    const hybridBRes = auditRoundEntry(evidence, {
+      ...baseEntry,
+      quality_score: 0.883922,
+      final_score: 0.883922,
+      predictions: Object.fromEntries(
+        items.map((it) => {
+          const isSick = Object.values(it.labels).some((v) => v === 1);
+          const resid =
+            isSick && !it.labels.pneumonia && !it.labels.fibrosis ? 0.9 : 0.05;
+          return [
+            it.opaque_item_id,
+            {
+              pneumonia: it.labels.pneumonia ? 0.9 : 0.05,
+              fibrosis: it.labels.fibrosis ? 0.9 : 0.05,
+              tuberculosis: resid,
+              silicosis: resid,
+            },
+          ];
+        })
+      ),
+    });
+    const hybridTb = hybridBRes.labels.tuberculosis!;
+    expect(hybridTb.confusion.weightedFpr).toBeCloseTo((10 / 35) * 0.3, 6);
+    const silComp = hybridTb.negativesBreakdown.competingLabelFps.find(
+      (c) => c.label === "silicosis"
+    );
+    const pneuComp = hybridTb.negativesBreakdown.competingLabelFps.find(
+      (c) => c.label === "pneumonia"
+    );
+    expect(silComp).toEqual({ label: "silicosis", total: 10, fp: 10 });
+    expect(pneuComp).toEqual({ label: "pneumonia", total: 15, fp: 0 });
+    const collapsed = hybridBRes.headSimilarities.filter(
+      (p) => p.flaggedCollapse
+    );
+    expect(collapsed).toHaveLength(1);
+    expect(collapsed[0]).toMatchObject({
+      labelA: "tuberculosis",
+      labelB: "silicosis",
+      exactMatchRate: 1,
+    });
+
+    // True balanced 4-disease model: zero collapsed pairs and accurate healthy OR referral rate
+    const balancedRes = auditRoundEntry(evidence, {
+      ...baseEntry,
+      quality_score: 1,
+      final_score: 1,
+      predictions: Object.fromEntries(
+        items.map((it, itemIdx) => [
+          it.opaque_item_id,
+          Object.fromEntries(
+            labels.map((l) => [
+              l,
+              // Flag 2 healthy scans on tuberculosis only -> 2/50 = 4% OR referral rate
+              itemIdx < 2 && l === "tuberculosis"
+                ? 0.4
+                : it.labels[l]
+                  ? 0.9
+                  : 0.05,
+            ])
+          ),
+        ])
+      ),
+    });
+    expect(balancedRes.headSimilarities.some((p) => p.flaggedCollapse)).toBe(
+      false
+    );
+    expect(balancedRes.healthyAnyLabelFlagged).toBe(2);
+    expect(balancedRes.healthyOrReferralRate).toBeCloseTo(2 / 50, 6);
+
+    // Backwards compatibility: legacy testnet-cxr-001 rule leaves weightedFpr == unweighted FPR,
+    // clinicPpv == null, maxFpr == 1.0, healthyNegativeWeight == null, labelAggregation == arithmetic
+    const legacyEvidence: Parameters<typeof auditRoundEntry>[0] = {
+      ...evidence,
+      campaign_id: "testnet-cxr-001",
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc_fbeta",
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        overtake_epsilon: 0.01,
+        min_crown_quality: 0.25,
+        auroc: {
+          weight: 0.8,
+          curve: { chance: 0.5, knee: 0.8, knee_value: 0.8, curvature: 2.0 },
+        },
+        fbeta: {
+          weight: 0.2,
+          beta: 2.0,
+          threshold: 0.5,
+          curve: { chance: 0.0, knee: 0.6, knee_value: 0.8, curvature: 2.0 },
+        },
+      },
+    };
+    const legacyRes = auditRoundEntry(legacyEvidence, {
+      ...baseEntry,
+      quality_score: 0.7344,
+      final_score: 0.7344,
+      predictions: Object.fromEntries(
+        items.map((it) => {
+          const isSick = Object.values(it.labels).some((v) => v === 1);
+          return [
+            it.opaque_item_id,
+            Object.fromEntries(labels.map((l) => [l, isSick ? 0.9 : 0.05])),
+          ];
+        })
+      ),
+    });
+    expect(legacyRes.labelAggregation).toBe("arithmetic");
+    expect(legacyRes.minCrownQuality).toBe(0.25);
+    expect(legacyRes.labels.tuberculosis?.maxFpr).toBe(1.0);
+    expect(legacyRes.labels.tuberculosis?.healthyNegativeWeight).toBeNull();
+    expect(legacyRes.labels.tuberculosis?.targetPrevalence).toBeNull();
+    expect(legacyRes.labels.tuberculosis?.confusion.clinicPpv).toBeNull();
+    expect(legacyRes.labels.tuberculosis?.confusion.weightedFpr).toBeCloseTo(
+      1 - legacyRes.labels.tuberculosis!.confusion.specificity,
+      9
+    );
 
     // Parser test for testnet-cxr-002 manifest fields
     const parsed = parseCampaign({

@@ -86,22 +86,35 @@ export function EntryQualityBreakdown({
   const qb = report.quality_breakdown;
   if (!qb) return null;
 
+  const aurocTitle =
+    qb.auroc.max_fpr !== undefined && qb.auroc.max_fpr < 1
+      ? `pAUROC(${qb.auroc.max_fpr.toFixed(2)})`
+      : "AUROC";
+  const metaParts: string[] = [];
+  if (qb.label_aggregation) metaParts.push(`${qb.label_aggregation} mean`);
+  if (qb.healthy_negative_weight !== undefined) {
+    metaParts.push(
+      `${Math.round(qb.healthy_negative_weight * 100)}/${Math.round((1 - qb.healthy_negative_weight) * 100)} healthy/other neg`
+    );
+  }
+
   return (
     <Panel
       icon={Target}
       tone="accent"
-      title="Two-Factor Quality Breakdown (AUROC + Chance-Adjusted F-Beta)"
+      title={`Two-Factor Quality Breakdown (${aurocTitle} + Chance-Adjusted F-Beta)`}
+      meta={metaParts.length > 0 ? metaParts.join(" · ") : undefined}
       bodyClassName="grid gap-4 p-5 sm:grid-cols-2 [&>*]:min-w-0"
     >
       <div className="rounded-xl border border-border bg-surface-subtle/65 p-4">
         <p className="text-label font-semibold tracking-label text-muted uppercase">
-          AUROC (
+          {aurocTitle} (
           {qb.auroc.weight !== null ? formatPercent(qb.auroc.weight, 0) : "80%"}{" "}
           weight)
         </p>
         <div className="mt-3 space-y-1.5 font-mono text-body-sm tabular-nums text-secondary">
           <p className="flex items-center justify-between gap-2">
-            <span>Mean raw AUROC</span>
+            <span>Mean raw {aurocTitle}</span>
             <span className="font-semibold text-foreground">
               {qb.auroc.mean_raw !== null
                 ? formatScore(qb.auroc.mean_raw)
@@ -121,7 +134,11 @@ export function EntryQualityBreakdown({
 
       <div className="rounded-xl border border-border bg-surface-subtle/65 p-4">
         <p className="text-label font-semibold tracking-label text-muted uppercase">
-          F{qb.fbeta.beta ?? 2}-Beta @ {qb.fbeta.threshold ?? 0.5} (
+          F{qb.fbeta.beta ?? 2}-Beta @ {qb.fbeta.threshold ?? 0.5}
+          {qb.fbeta.target_prevalence !== undefined
+            ? ` · ${formatPercent(qb.fbeta.target_prevalence, 0)} prior`
+            : ""}{" "}
+          (
           {qb.fbeta.weight !== null ? formatPercent(qb.fbeta.weight, 0) : "20%"}{" "}
           weight)
         </p>
@@ -154,6 +171,14 @@ export function EntryQualityBreakdown({
 
 export function EntryPerLabelTable({ report }: { report: RoundEntryReport }) {
   const entries = Object.entries(report.per_label_metrics);
+  const partialMaxFpr =
+    report.quality_breakdown?.auroc.max_fpr ??
+    entries.find(([, m]) => m.max_fpr !== undefined && m.max_fpr < 1)?.[1]
+      .max_fpr;
+  const aurocColLabel =
+    partialMaxFpr !== undefined && partialMaxFpr < 1
+      ? `pAUROC(${partialMaxFpr.toFixed(2)})`
+      : "AUROC";
 
   return (
     <Panel
@@ -174,7 +199,7 @@ export function EntryPerLabelTable({ report }: { report: RoundEntryReport }) {
               <tr className="border-b border-border bg-surface-subtle/50 text-label font-semibold tracking-label text-muted uppercase">
                 <th className="px-5 py-3">Pathology</th>
                 <th className="px-5 py-3">Pos / Neg</th>
-                <th className="px-5 py-3">AUROC</th>
+                <th className="px-5 py-3">{aurocColLabel}</th>
                 <th className="px-5 py-3">q(AUROC)</th>
                 <th className="px-5 py-3">F-Beta</th>
                 <th className="px-5 py-3">Adj. F-Beta</th>
@@ -199,7 +224,16 @@ export function EntryPerLabelTable({ report }: { report: RoundEntryReport }) {
                     ) : null}
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
-                    {m.positives} / {m.negatives}
+                    <div>
+                      {m.positives} / {m.negatives}
+                    </div>
+                    {m.healthy_negatives !== undefined &&
+                    m.other_disease_negatives !== undefined ? (
+                      <div className="text-micro text-muted">
+                        {m.healthy_negatives} healthy ·{" "}
+                        {m.other_disease_negatives} other
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap tabular-nums text-secondary">
                     {m.auroc !== undefined ? formatScore(m.auroc) : "—"}

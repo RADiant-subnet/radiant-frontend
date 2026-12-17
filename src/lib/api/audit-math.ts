@@ -174,6 +174,9 @@ export type ConfusionMatrix = {
   precision: number;
   recall: number;
   specificity: number;
+  weightedFpr: number;
+  weightedSpecificity: number;
+  clinicPpv: number | null;
   fbeta: number;
 };
 
@@ -209,9 +212,44 @@ export function confusionAtThreshold(
       ? options.sampleWeight
       : null;
   const targetPrevalence =
-    options?.targetPrevalence !== undefined && options?.targetPrevalence !== null
+    options?.targetPrevalence !== undefined &&
+    options?.targetPrevalence !== null
       ? options.targetPrevalence
       : null;
+
+  let weightedFpr = tn + fp > 0 ? fp / (tn + fp) : 0;
+  let weightedTpr = recall;
+  if (weights !== null) {
+    let posW = 0;
+    let negW = 0;
+    let tpW = 0;
+    let fpW = 0;
+    for (let i = 0; i < yTrue.length; i += 1) {
+      const w = weights[i];
+      if (yTrue[i]) {
+        posW += w;
+        if (yScore[i] >= threshold) tpW += w;
+      } else {
+        negW += w;
+        if (yScore[i] >= threshold) fpW += w;
+      }
+    }
+    weightedTpr = posW > 0 ? tpW / posW : 0;
+    weightedFpr = negW > 0 ? fpW / negW : 0;
+  }
+  const weightedSpecificity = 1 - weightedFpr;
+
+  let clinicPpv: number | null = null;
+  if (
+    targetPrevalence !== null &&
+    Number.isFinite(targetPrevalence) &&
+    targetPrevalence > 0 &&
+    targetPrevalence < 1
+  ) {
+    const ppvNum = targetPrevalence * weightedTpr;
+    const ppvDenom = ppvNum + (1 - targetPrevalence) * weightedFpr;
+    clinicPpv = ppvDenom > 0 ? ppvNum / ppvDenom : 0;
+  }
 
   const b2 = beta * beta;
   let fbeta = 0;
@@ -253,7 +291,19 @@ export function confusionAtThreshold(
     }
   }
 
-  return { tp, fp, fn, tn, precision, recall, specificity, fbeta };
+  return {
+    tp,
+    fp,
+    fn,
+    tn,
+    precision,
+    recall,
+    specificity,
+    weightedFpr,
+    weightedSpecificity,
+    clinicPpv,
+    fbeta,
+  };
 }
 
 export function fbetaChanceBaseline(
@@ -346,10 +396,114 @@ export function computeRocCurve(
   return points;
 }
 
+export type CompetingLabelFp = {
+  label: string;
+  total: number;
+  fp: number;
+};
+
+export type NegativeStratification = {
+  healthyTotal: number;
+  healthyFp: number;
+  healthySpecificity: number | null;
+  otherDiseaseTotal: number;
+  otherDiseaseFp: number;
+  otherDiseaseSpecificity: number | null;
+  competingLabelFps: CompetingLabelFp[];
+};
+
+export type LabelPairSimilarity = {
+  labelA: string;
+  labelB: string;
+  exactMatchCount: number;
+  totalItems: number;
+  exactMatchRate: number;
+  maxAbsDiff: number;
+  pearsonR: number | null;
+  flaggedCollapse: boolean;
+};
+
+export function computeHeadSimilarities(
+  labels: readonly string[],
+  scoresByLabel: Readonly<Record<string, readonly (number | null)[]>>
+): LabelPairSimilarity[] {
+  const pairs: LabelPairSimilarity[] = [];
+  for (let i = 0; i < labels.length; i += 1) {
+    for (let j = i + 1; j < labels.length; j += 1) {
+      const labelA = labels[i];
+      const labelB = labels[j];
+      const arrA = scoresByLabel[labelA] ?? [];
+      const arrB = scoresByLabel[labelB] ?? [];
+      const n = Math.min(arrA.length, arrB.length);
+      const xs: number[] = [];
+      const ys: number[] = [];
+      let exactMatchCount = 0;
+      let maxAbsDiff = 0;
+
+      for (let k = 0; k < n; k += 1) {
+        const a = arrA[k];
+        const b = arrB[k];
+        if (
+          a === null ||
+          b === null ||
+          !Number.isFinite(a) ||
+          !Number.isFinite(b)
+        ) {
+          continue;
+        }
+        xs.push(a);
+        ys.push(b);
+        const diff = Math.abs(a - b);
+        if (diff <= 1e-9) exactMatchCount += 1;
+        if (diff > maxAbsDiff) maxAbsDiff = diff;
+      }
+
+      const totalItems = xs.length;
+      if (totalItems === 0) continue;
+
+      const exactMatchRate = exactMatchCount / totalItems;
+      const meanX = xs.reduce((acc, v) => acc + v, 0) / totalItems;
+      const meanY = ys.reduce((acc, v) => acc + v, 0) / totalItems;
+      let cov = 0;
+      let varX = 0;
+      let varY = 0;
+      for (let k = 0; k < totalItems; k += 1) {
+        const dx = xs[k] - meanX;
+        const dy = ys[k] - meanY;
+        cov += dx * dy;
+        varX += dx * dx;
+        varY += dy * dy;
+      }
+      const denom = Math.sqrt(varX * varY);
+      const pearsonR =
+        denom > 1e-12 ? Math.max(-1, Math.min(1, cov / denom)) : null;
+
+      const flaggedCollapse =
+        exactMatchRate >= 0.95 || (pearsonR !== null && pearsonR >= 0.98);
+
+      pairs.push({
+        labelA,
+        labelB,
+        exactMatchCount,
+        totalItems,
+        exactMatchRate,
+        maxAbsDiff,
+        pearsonR,
+        flaggedCollapse,
+      });
+    }
+  }
+  return pairs;
+}
+
 export type LabelAuditResult = {
   label: string;
+  isEligible: boolean;
   positives: number;
   negatives: number;
+  maxFpr: number;
+  healthyNegativeWeight: number | null;
+  targetPrevalence: number | null;
   auroc: number | null;
   qAuroc: number | null;
   fbeta: number;
@@ -357,6 +511,7 @@ export type LabelAuditResult = {
   qFbeta: number | null;
   q: number | null;
   confusion: ConfusionMatrix;
+  negativesBreakdown: NegativeStratification;
   roc: RocPoint[];
 };
 
@@ -366,6 +521,12 @@ export type EntryAuditResult = {
   recomputedQuality: number | null;
   reportedQuality: number | null;
   qualityDelta: number | null;
+  labelAggregation: "arithmetic" | "geometric";
+  minCrownQuality: number | null;
+  healthyStudyCount: number;
+  healthyAnyLabelFlagged: number;
+  healthyOrReferralRate: number | null;
+  headSimilarities: LabelPairSimilarity[];
   labels: Record<string, LabelAuditResult>;
 };
 
@@ -376,8 +537,7 @@ export function auditRoundEntry(
 ): EntryAuditResult {
   const rule = evidence.scoring_rule;
   const aurocWeight = rule.auroc?.weight ?? 0.8;
-  const aurocCurve: QualityCurve =
-    rule.auroc?.curve ??
+  const aurocCurve: QualityCurve = rule.auroc?.curve ??
     rule.curve ?? {
       chance: 0.5,
       knee: 0.8,
@@ -389,8 +549,7 @@ export function auditRoundEntry(
   const threshold = thresholdOverride ?? rule.fbeta?.threshold ?? 0.5;
   const targetPrevalence = rule.fbeta?.target_prevalence ?? null;
   const healthyNegativeWeight = rule.healthy_negative_weight ?? null;
-  const fbetaCurve: QualityCurve =
-    rule.fbeta?.curve ??
+  const fbetaCurve: QualityCurve = rule.fbeta?.curve ??
     rule.curve ?? {
       chance: 0.0,
       knee: 0.6,
@@ -403,7 +562,15 @@ export function auditRoundEntry(
   );
 
   const results: Record<string, LabelAuditResult> = {};
-  const labelAggregation = rule.label_aggregation ?? "arithmetic";
+  const rawPredsByLabel: Record<string, (number | null)[]> = {};
+  const scoredByLabel: Record<string, number[]> = {};
+  const labelAggregation =
+    rule.label_aggregation === "geometric" ? "geometric" : "arithmetic";
+  const minCrownQuality =
+    typeof rule.min_crown_quality === "number" &&
+    Number.isFinite(rule.min_crown_quality)
+      ? rule.min_crown_quality
+      : null;
   const usedTerms: Array<{ w: number; q: number }> = [];
   let weightedSum = 0;
   let weightTotal = 0;
@@ -411,6 +578,7 @@ export function auditRoundEntry(
   for (const label of evidence.labels) {
     const yTrue: (0 | 1)[] = [];
     const yScore: number[] = [];
+    const rawPreds: (number | null)[] = [];
 
     for (const item of evidence.items) {
       const truth = item.labels[label] ? 1 : 0;
@@ -419,10 +587,14 @@ export function auditRoundEntry(
       if (!predObj || typeof predObj[label] !== "number") {
         // Failed/missing items are scored maximally wrong.
         yScore.push(truth ? 0.0 : 1.0);
+        rawPreds.push(null);
       } else {
         yScore.push(predObj[label]);
+        rawPreds.push(predObj[label]);
       }
     }
+    rawPredsByLabel[label] = rawPreds;
+    scoredByLabel[label] = yScore;
 
     const positives = yTrue.reduce<number>((acc, y) => acc + y, 0);
     const negatives = yTrue.length - positives;
@@ -451,6 +623,56 @@ export function auditRoundEntry(
     const qFbeta =
       adjustedFbeta === null ? null : qualityCurve(adjustedFbeta, fbetaCurve);
 
+    let healthyTotal = 0;
+    let healthyFp = 0;
+    let otherDiseaseTotal = 0;
+    let otherDiseaseFp = 0;
+    const competingTotals = new Map<string, { total: number; fp: number }>();
+    for (const other of evidence.labels) {
+      if (other !== label) competingTotals.set(other, { total: 0, fp: 0 });
+    }
+    for (let i = 0; i < evidence.items.length; i += 1) {
+      if (yTrue[i]) continue;
+      const flagged = yScore[i] >= threshold;
+      if (isCampaignNegative[i]) {
+        healthyTotal += 1;
+        if (flagged) healthyFp += 1;
+      } else {
+        otherDiseaseTotal += 1;
+        if (flagged) otherDiseaseFp += 1;
+        const itemLabels = evidence.items[i].labels;
+        for (const [other, counts] of competingTotals) {
+          if (itemLabels[other]) {
+            counts.total += 1;
+            if (flagged) counts.fp += 1;
+          }
+        }
+      }
+    }
+    const competingLabelFps: CompetingLabelFp[] = [];
+    for (const [other, counts] of competingTotals) {
+      if (counts.total > 0) {
+        competingLabelFps.push({
+          label: other,
+          total: counts.total,
+          fp: counts.fp,
+        });
+      }
+    }
+    const negativesBreakdown: NegativeStratification = {
+      healthyTotal,
+      healthyFp,
+      healthySpecificity:
+        healthyTotal > 0 ? (healthyTotal - healthyFp) / healthyTotal : null,
+      otherDiseaseTotal,
+      otherDiseaseFp,
+      otherDiseaseSpecificity:
+        otherDiseaseTotal > 0
+          ? (otherDiseaseTotal - otherDiseaseFp) / otherDiseaseTotal
+          : null,
+      competingLabelFps,
+    };
+
     let q: number | null = null;
     if (rule.metric === "auroc" && qAuroc !== null) {
       q = qAuroc;
@@ -472,8 +694,13 @@ export function auditRoundEntry(
 
     results[label] = {
       label,
+      isEligible,
       positives,
       negatives,
+      maxFpr,
+      healthyNegativeWeight:
+        sampleWeight !== null ? healthyNegativeWeight : null,
+      targetPrevalence,
       auroc,
       qAuroc,
       fbeta: confusion.fbeta,
@@ -481,9 +708,27 @@ export function auditRoundEntry(
       qFbeta,
       q,
       confusion,
+      negativesBreakdown,
       roc: computeRocCurve(yTrue, yScore, sampleWeight),
     };
   }
+
+  let healthyStudyCount = 0;
+  let healthyAnyLabelFlagged = 0;
+  for (let i = 0; i < evidence.items.length; i += 1) {
+    if (!isCampaignNegative[i]) continue;
+    healthyStudyCount += 1;
+    const anyFlagged = evidence.labels.some(
+      (lbl) => (scoredByLabel[lbl]?.[i] ?? 0) >= threshold
+    );
+    if (anyFlagged) healthyAnyLabelFlagged += 1;
+  }
+  const healthyOrReferralRate =
+    healthyStudyCount > 0 ? healthyAnyLabelFlagged / healthyStudyCount : null;
+  const headSimilarities = computeHeadSimilarities(
+    evidence.labels,
+    rawPredsByLabel
+  );
 
   let rawQuality: number | null = null;
   if (entry.status === "scored" && weightTotal > 0) {
@@ -515,6 +760,12 @@ export function auditRoundEntry(
     recomputedQuality,
     reportedQuality,
     qualityDelta,
+    labelAggregation,
+    minCrownQuality,
+    healthyStudyCount,
+    healthyAnyLabelFlagged,
+    healthyOrReferralRate,
+    headSimilarities,
     labels: results,
   };
 }
