@@ -144,28 +144,41 @@ export function CampaignMetadata({
                   : "AUROC component"
               }
             >
-              <span className="tabular-nums text-secondary">
-                weight {formatPercent(rule.auroc.weight, 0)} · chance{" "}
-                {rule.auroc.curve.chance} · knee {rule.auroc.curve.knee} →{" "}
-                {rule.auroc.curve.knee_value} (
-                {rule.auroc.curve.lower_curvature &&
-                rule.auroc.curve.lower_curvature > 1
-                  ? `α=${rule.auroc.curve.lower_curvature}, `
-                  : ""}
-                p={rule.auroc.curve.curvature})
-              </span>
+              {(() => {
+                const c = rule.auroc.curve ?? rule.curve;
+                return (
+                  <span className="tabular-nums text-secondary">
+                    weight {formatPercent(rule.auroc.weight, 0)}
+                    {c ? (
+                      <>
+                        {" "}
+                        · chance {c.chance} · knee {c.knee} → {c.knee_value} (
+                        {c.lower_curvature && c.lower_curvature > 1
+                          ? `α=${c.lower_curvature}, `
+                          : ""}
+                        p={c.curvature})
+                      </>
+                    ) : null}
+                  </span>
+                );
+              })()}
             </Row>
           ) : null}
           {rule.fbeta ? (
             <Row label="Chance-adjusted F-beta">
-              <span className="tabular-nums text-secondary">
-                weight {formatPercent(rule.fbeta.weight, 0)} · β=
-                {rule.fbeta.beta} · threshold {rule.fbeta.threshold}
-                {rule.fbeta.target_prevalence !== undefined
-                  ? ` · π*=${formatPercent(rule.fbeta.target_prevalence, 0)}`
-                  : ""}{" "}
-                · knee {rule.fbeta.curve.knee} → {rule.fbeta.curve.knee_value}
-              </span>
+              {(() => {
+                const c = rule.fbeta.curve ?? rule.curve;
+                return (
+                  <span className="tabular-nums text-secondary">
+                    weight {formatPercent(rule.fbeta.weight, 0)} · β=
+                    {rule.fbeta.beta} · threshold {rule.fbeta.threshold}
+                    {rule.fbeta.target_prevalence !== undefined
+                      ? ` · π*=${formatPercent(rule.fbeta.target_prevalence, 0)}`
+                      : ""}
+                    {c ? ` · knee ${c.knee} → ${c.knee_value}` : ""}
+                  </span>
+                );
+              })()}
             </Row>
           ) : null}
           <Row label="Clinical labels">

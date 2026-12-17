@@ -530,12 +530,32 @@ export type EntryAuditResult = {
   labels: Record<string, LabelAuditResult>;
 };
 
+function roundHalfToEven(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  const scaled = value * factor;
+  const floored = Math.floor(scaled);
+  const diff = scaled - floored;
+  let rounded: number;
+  if (Math.abs(diff - 0.5) <= 1e-12) {
+    rounded = floored % 2 === 0 ? floored : floored + 1;
+  } else {
+    rounded = Math.round(scaled);
+  }
+  return rounded / factor;
+}
+
 export function auditRoundEntry(
   evidence: RoundEvidence,
   entry: RoundEvidenceEntry,
   thresholdOverride?: number
 ): EntryAuditResult {
   const rule = evidence.scoring_rule;
+  const decimals =
+    typeof evidence.prediction_decimals === "number" &&
+    Number.isInteger(evidence.prediction_decimals) &&
+    evidence.prediction_decimals >= 0
+      ? evidence.prediction_decimals
+      : 3;
   const aurocWeight = rule.auroc?.weight ?? 0.8;
   const aurocCurve: QualityCurve = rule.auroc?.curve ??
     rule.curve ?? {
@@ -561,6 +581,25 @@ export function auditRoundEntry(
     evidence.labels.every((lbl) => !item.labels[lbl])
   );
 
+  // Mirror `round/quality.py:381-402`: validate every label on an item jointly and round to
+  // `prediction_decimals` before metric computation; if any label on an item is missing,
+  // non-finite, or outside [0, 1], invalidate the whole item so every label scores it maximally wrong.
+  const itemPreds: Array<Record<string, number> | null> = evidence.items.map(
+    (item) => {
+      const rawPred = entry.predictions[item.opaque_item_id];
+      if (!rawPred || typeof rawPred !== "object") return null;
+      const cleaned: Record<string, number> = {};
+      for (const lbl of evidence.labels) {
+        const v = rawPred[lbl];
+        if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) {
+          return null;
+        }
+        cleaned[lbl] = roundHalfToEven(v, decimals);
+      }
+      return cleaned;
+    }
+  );
+
   const results: Record<string, LabelAuditResult> = {};
   const rawPredsByLabel: Record<string, (number | null)[]> = {};
   const scoredByLabel: Record<string, number[]> = {};
@@ -580,17 +619,18 @@ export function auditRoundEntry(
     const yScore: number[] = [];
     const rawPreds: (number | null)[] = [];
 
-    for (const item of evidence.items) {
+    for (let i = 0; i < evidence.items.length; i += 1) {
+      const item = evidence.items[i];
       const truth = item.labels[label] ? 1 : 0;
       yTrue.push(truth);
-      const predObj = entry.predictions[item.opaque_item_id];
-      if (!predObj || typeof predObj[label] !== "number") {
+      const pred = itemPreds[i];
+      if (pred === null) {
         // Failed/missing items are scored maximally wrong.
         yScore.push(truth ? 0.0 : 1.0);
         rawPreds.push(null);
       } else {
-        yScore.push(predObj[label]);
-        rawPreds.push(predObj[label]);
+        yScore.push(pred[label]);
+        rawPreds.push(pred[label]);
       }
     }
     rawPredsByLabel[label] = rawPreds;
@@ -683,8 +723,10 @@ export function auditRoundEntry(
     }
 
     const isEligible =
-      evidence.eligible_labels.length === 0 ||
-      evidence.eligible_labels.includes(label);
+      evidence.eligible_labels.length === 0 &&
+      evidence.skipped_labels.length === 0
+        ? true
+        : evidence.eligible_labels.includes(label);
     if (isEligible && q !== null) {
       const w = rule.label_weights?.[label] ?? 1.0;
       weightedSum += w * q;
@@ -731,8 +773,10 @@ export function auditRoundEntry(
   );
 
   let rawQuality: number | null = null;
-  if (entry.status === "scored" && weightTotal > 0) {
-    if (labelAggregation === "geometric") {
+  if (entry.status === "scored") {
+    if (weightTotal <= 0) {
+      rawQuality = 0;
+    } else if (labelAggregation === "geometric") {
       if (usedTerms.some((t) => t.q <= 0)) {
         rawQuality = 0;
       } else {

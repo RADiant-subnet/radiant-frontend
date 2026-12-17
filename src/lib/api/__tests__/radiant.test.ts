@@ -566,6 +566,161 @@ describe("audit-math", () => {
     expect(parsed.manifest.rounds.sampling?.min_normal_studies).toBe(35);
     expect(parsed.manifest.rounds.sampling?.fill_mode).toBe("normal_first");
   });
+
+  it("handles standalone metric='fbeta' top-level curve, empty eligible_labels, prediction rounding, and whole-item invalidation (M-2 & M-3)", () => {
+    // M-2: standalone metric='fbeta' has curve at top-level scoring_rule.curve (not under fbeta)
+    const fbetaCamp = parseCampaign({
+      campaign_id: "fbeta-only-01",
+      title: "Standalone F2",
+      status: "open",
+      manifest_hash: "sha256:" + "3".repeat(64),
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "fbeta-only-01",
+        labels: ["tb"],
+        scoring_rule: {
+          name: "weighted_quality_speed_cost_v2",
+          metric: "fbeta",
+          fbeta: { beta: 2.0, threshold: 0.2 },
+          curve: { chance: 0.0, knee: 0.6, knee_value: 0.8, curvature: 2.0 },
+          weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+          overtake_epsilon: 0.01,
+        },
+      },
+    });
+    expect(fbetaCamp.manifest.scoring_rule.fbeta?.curve).toBeUndefined();
+    expect(fbetaCamp.manifest.scoring_rule.curve?.chance).toBe(0.0);
+
+    const fbetaItems = [
+      { opaque_item_id: "p0", labels: { tb: 1 as const } },
+      { opaque_item_id: "p1", labels: { tb: 1 as const } },
+      { opaque_item_id: "n0", labels: { tb: 0 as const } },
+      { opaque_item_id: "n1", labels: { tb: 0 as const } },
+      { opaque_item_id: "n2", labels: { tb: 0 as const } },
+    ];
+    const fbetaEvidence: Parameters<typeof auditRoundEntry>[0] = {
+      evidence_version: 1,
+      round_id: 10,
+      campaign_id: "fbeta-only-01",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 100,
+      manifest_hash: "sha256:" + "3".repeat(64),
+      labels: ["tb"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.01,
+      leader_submission_id: null,
+      winner_submission_id: null,
+      leader_quality: null,
+      overtaken: false,
+      eligible_labels: ["tb"],
+      skipped_labels: [],
+      started_at: null,
+      settled_at: null,
+      items: fbetaItems,
+      scoring_rule: fbetaCamp.manifest.scoring_rule,
+      entries: [],
+    };
+    const stubEntry = {
+      entry_id: 1,
+      round_id: 10,
+      submission_id: 1,
+      sha256: "sha256:" + "d".repeat(64),
+      hotkey: "5Test",
+      role: "challenger" as const,
+      status: "scored" as const,
+      reason_code: null,
+      speed_score: 1,
+      cost_score: 1,
+      host_load_s: 1,
+      host_eval_s: 1,
+      sandbox_wall_s: 2,
+      cost_usd: 0.001,
+      gpu_requested: null,
+      gpu_observed: null,
+      failed_items: 0,
+      commit_block: 100,
+      quality_breakdown: null,
+      per_label_metrics: {},
+      completed_at: null,
+    };
+
+    // M-3 rounding: 0.1996 rounds to 0.200 at 3 decimals and crosses threshold 0.20!
+    // TP=2, FP=1, FN=0, TN=2 -> raw F2 = 10/11, c0 = 10/13 -> adj = (10/11 - 10/13) / (3/13) = 20/33 ≈ 0.60606
+    const fbetaRes = auditRoundEntry(fbetaEvidence, {
+      ...stubEntry,
+      quality_score: null,
+      final_score: null,
+      predictions: {
+        p0: { tb: 0.9 },
+        p1: { tb: 0.1996 }, // rounds to 0.200 -> TP!
+        n0: { tb: 0.5 }, // FP
+        n1: { tb: 0.1 },
+        n2: { tb: 0.1 },
+      },
+    });
+    expect(fbetaRes.labels.tb?.confusion.tp).toBe(2);
+    expect(fbetaRes.labels.tb?.confusion.fn).toBe(0);
+    // Must use top-level curve (chance=0.0, knee=0.6), NOT fabricated chance=0.5!
+    expect(fbetaRes.recomputedQuality).toBeGreaterThan(0.8);
+
+    // M-3 empty eligible_labels with skipped_labels -> Q = 0 (not 1.0!)
+    const allSkippedRes = auditRoundEntry(
+      {
+        ...fbetaEvidence,
+        eligible_labels: [],
+        skipped_labels: ["tb"],
+      },
+      {
+        ...stubEntry,
+        quality_score: 0,
+        final_score: 0,
+        predictions: {
+          p0: { tb: 0.9 },
+          p1: { tb: 0.9 },
+          n0: { tb: 0.05 },
+          n1: { tb: 0.05 },
+          n2: { tb: 0.05 },
+        },
+      }
+    );
+    expect(allSkippedRes.labels.tb?.isEligible).toBe(false);
+    expect(allSkippedRes.recomputedQuality).toBe(0);
+    expect(allSkippedRes.qualityDelta).toBe(0);
+
+    // M-3 whole-item invalidation: out-of-range silicosis invalidates tb on that item too
+    const multiEvidence: Parameters<typeof auditRoundEntry>[0] = {
+      ...fbetaEvidence,
+      labels: ["tb", "silicosis"],
+      eligible_labels: ["tb", "silicosis"],
+      items: [
+        { opaque_item_id: "i0", labels: { tb: 1, silicosis: 1 } },
+        { opaque_item_id: "i1", labels: { tb: 1, silicosis: 0 } },
+        { opaque_item_id: "i2", labels: { tb: 0, silicosis: 1 } },
+        { opaque_item_id: "i3", labels: { tb: 0, silicosis: 0 } },
+      ],
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc",
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        overtake_epsilon: 0.01,
+        curve: { chance: 0.5, knee: 0.8, knee_value: 0.8, curvature: 2.0 },
+      },
+    };
+    const partialInvalidRes = auditRoundEntry(multiEvidence, {
+      ...stubEntry,
+      quality_score: null,
+      final_score: null,
+      predictions: {
+        i0: { tb: 0.9, silicosis: 1.5 }, // out-of-range silicosis invalidates entire i0!
+        i1: { tb: 0.9, silicosis: 0.1 },
+        i2: { tb: 0.1, silicosis: 0.9 },
+        i3: { tb: 0.1, silicosis: 0.1 },
+      },
+    });
+    // i0 is positive for tb and invalidated -> scored 0.0 (below both negatives 0.1), so tb AUROC = 0.5 (not 1.0!)
+    expect(partialInvalidRes.labels.tb?.auroc).toBeCloseTo(0.5, 6);
+  });
 });
 
 describe("parsers", () => {

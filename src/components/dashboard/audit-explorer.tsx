@@ -56,7 +56,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
   const verifiedMatch =
     verifiedAtRule?.qualityDelta !== null &&
     verifiedAtRule?.qualityDelta !== undefined &&
-    verifiedAtRule.qualityDelta <= 1e-3;
+    verifiedAtRule.qualityDelta <= 1e-6;
 
   const ruleMaxFpr =
     evidence.scoring_rule.metric === "auroc"

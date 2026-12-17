@@ -115,14 +115,14 @@ export type CampaignManifest = {
     auroc?: {
       weight: number;
       max_fpr?: number;
-      curve: QualityCurve;
+      curve?: QualityCurve;
     };
     fbeta?: {
       weight: number;
       beta: number;
       threshold: number;
       target_prevalence?: number;
-      curve: QualityCurve;
+      curve?: QualityCurve;
     };
   };
   gates: {
