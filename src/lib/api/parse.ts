@@ -262,7 +262,10 @@ function parseManifest(raw: unknown, campaignId: string): CampaignManifest {
     },
     harness: {
       input_dtype: asNullableString(harness.input_dtype) ?? "uint16",
-      max_batch_size: asNumber(harness.max_batch_size, 64),
+      ...(harness.max_batch_size !== undefined &&
+      harness.max_batch_size !== null
+        ? { max_batch_size: asNumber(harness.max_batch_size, 5) }
+        : {}),
       prediction_decimals: asNumber(harness.prediction_decimals, 3),
     },
     rounds: {

@@ -121,7 +121,8 @@ export function describeRoundOutcome(
   const winnerEntry = round.entries?.find(
     (e) => e.submission_id === round.winner_submission_id
   );
-  const crashedIncumbentHeld = winnerEntry?.status === "failed";
+  const crashedIncumbentHeld =
+    winnerEntry?.status === "failed" || winnerEntry?.status === "score_drift";
   if (crashedIncumbentHeld) {
     return {
       kind: "defended",
@@ -129,8 +130,8 @@ export function describeRoundOutcome(
       tableLabel: "Retained",
       hint:
         floorStr !== null
-          ? `Leader failed; no challenger met Q ≥ ${floorStr}`
-          : "Leader failed; no surviving challenger",
+          ? `Leader ${winnerEntry?.status === "score_drift" ? "drifted" : "failed"}; no challenger met Q ≥ ${floorStr}`
+          : `Leader ${winnerEntry?.status === "score_drift" ? "drifted" : "failed"}; no surviving challenger`,
       belowQualityFloor: floorStr !== null,
       crashedIncumbentHeld: true,
     };

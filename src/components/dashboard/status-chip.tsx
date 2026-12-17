@@ -84,6 +84,15 @@ export function RoundStatusChip({ status }: { status: RoundStatus }) {
 }
 
 export function EntryStatusChip({ status }: { status: EntryStatus }) {
+  if (status === "score_drift") {
+    return (
+      <Chip
+        tone="danger"
+        label="Score Drift"
+        title="Disqualified (0.0): predictions drifted across 3 independently shuffled evaluation passes"
+      />
+    );
+  }
   const tone: StateTone =
     status === "running"
       ? "progress"

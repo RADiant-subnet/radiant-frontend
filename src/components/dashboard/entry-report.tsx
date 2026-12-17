@@ -26,9 +26,11 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
           </span>
         }
         hint={
-          report.reason_code
-            ? `Reason: ${report.reason_code}`
-            : `Failed items: ${report.failed_items}`
+          report.status === "score_drift"
+            ? "Score drift across 3 shuffled passes (0.0)"
+            : report.reason_code
+              ? `Reason: ${report.reason_code}`
+              : `Failed items: ${report.failed_items}`
         }
       />
       <StatTile

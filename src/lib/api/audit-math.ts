@@ -209,7 +209,8 @@ export function confusionAtThreshold(
       ? options.sampleWeight
       : null;
   const targetPrevalence =
-    options?.targetPrevalence !== undefined && options?.targetPrevalence !== null
+    options?.targetPrevalence !== undefined &&
+    options?.targetPrevalence !== null
       ? options.targetPrevalence
       : null;
 
@@ -376,8 +377,7 @@ export function auditRoundEntry(
 ): EntryAuditResult {
   const rule = evidence.scoring_rule;
   const aurocWeight = rule.auroc?.weight ?? 0.8;
-  const aurocCurve: QualityCurve =
-    rule.auroc?.curve ??
+  const aurocCurve: QualityCurve = rule.auroc?.curve ??
     rule.curve ?? {
       chance: 0.5,
       knee: 0.8,
@@ -389,8 +389,7 @@ export function auditRoundEntry(
   const threshold = thresholdOverride ?? rule.fbeta?.threshold ?? 0.5;
   const targetPrevalence = rule.fbeta?.target_prevalence ?? null;
   const healthyNegativeWeight = rule.healthy_negative_weight ?? null;
-  const fbetaCurve: QualityCurve =
-    rule.fbeta?.curve ??
+  const fbetaCurve: QualityCurve = rule.fbeta?.curve ??
     rule.curve ?? {
       chance: 0.0,
       knee: 0.6,

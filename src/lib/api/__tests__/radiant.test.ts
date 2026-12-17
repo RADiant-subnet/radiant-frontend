@@ -52,13 +52,27 @@ describe("audit-math", () => {
     expect(auroc).toBeCloseTo(0.875, 6);
 
     // McClish partial AUROC (max_fpr = 0.3): perfect=1.0, constant=0.5, low-FPR separation beats high-FPR-only separation.
-    expect(binaryAuroc([0, 0, 0, 1, 1], [0.1, 0.2, 0.3, 0.8, 0.9], 0.3)).toBeCloseTo(1.0, 6);
-    expect(binaryAuroc([0, 0, 0, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.5], 0.3)).toBeCloseTo(0.5, 6);
+    expect(
+      binaryAuroc([0, 0, 0, 1, 1], [0.1, 0.2, 0.3, 0.8, 0.9], 0.3)
+    ).toBeCloseTo(1.0, 6);
+    expect(
+      binaryAuroc([0, 0, 0, 1, 1], [0.5, 0.5, 0.5, 0.5, 0.5], 0.3)
+    ).toBeCloseTo(0.5, 6);
     const yTrue = [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as const;
-    const scoresA = [0.99, 0.35, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05];
-    const scoresB = [0.75, 0.7, 0.95, 0.9, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05];
-    expect(binaryAuroc(yTrue, scoresA, 0.3)).toBeCloseTo(0.5 * (1 + (0.15 - 0.045) / 0.255), 6);
-    expect(binaryAuroc(yTrue, scoresB, 0.3)).toBeCloseTo(0.5 * (1 - 0.045 / 0.255), 6);
+    const scoresA = [
+      0.99, 0.35, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05,
+    ];
+    const scoresB = [
+      0.75, 0.7, 0.95, 0.9, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.05,
+    ];
+    expect(binaryAuroc(yTrue, scoresA, 0.3)).toBeCloseTo(
+      0.5 * (1 + (0.15 - 0.045) / 0.255),
+      6
+    );
+    expect(binaryAuroc(yTrue, scoresB, 0.3)).toBeCloseTo(
+      0.5 * (1 - 0.045 / 0.255),
+      6
+    );
   });
 
   it("matches RADiant quality_curve piecewise diminishing returns", () => {
@@ -226,7 +240,10 @@ describe("audit-math", () => {
 
     // 2) Full testnet-cxr-002 clinical auditRoundEntry parity (70/30 neg weight, pAUROC(0.30), F2(0.05)@0.20, geometric)
     const labels = ["tuberculosis", "silicosis", "pneumonia", "fibrosis"];
-    const items: Array<{ opaque_item_id: string; labels: Record<string, 0 | 1> }> = [];
+    const items: Array<{
+      opaque_item_id: string;
+      labels: Record<string, 0 | 1>;
+    }> = [];
     let idx = 0;
     for (let k = 0; k < 50; k += 1) {
       items.push({
@@ -939,5 +956,68 @@ describe("campaign status lifecycle", () => {
         rounds: [],
       })
     ).toBe(false);
+  });
+});
+
+describe("single-image inference API & score_drift status", () => {
+  it("omits max_batch_size when absent and preserves score_drift round entries", () => {
+    const camp = parseCampaign({
+      campaign_id: "testnet-cxr-002",
+      title: "Testnet CXR 002",
+      status: "open",
+      manifest_version: 1,
+      manifest_hash: "sha256:" + "a".repeat(64),
+      manifest: {
+        campaign_id: "testnet-cxr-002",
+        labels: ["tuberculosis"],
+        harness: {
+          input_dtype: "uint16",
+          prediction_decimals: 3,
+        },
+      },
+    });
+    expect(camp.manifest.harness.max_batch_size).toBeUndefined();
+    expect(camp.manifest.harness.input_dtype).toBe("uint16");
+
+    const detail = parseRoundDetail({
+      round_id: 7,
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 100,
+      overtaken: false,
+      winner_submission_id: null,
+      entries: [
+        {
+          entry_id: 1,
+          round_id: 7,
+          submission_id: 42,
+          sha256: "sha256:" + "9".repeat(64),
+          hotkey: "5Drift",
+          role: "challenger",
+          status: "score_drift",
+          reason_code: "SCORE_DRIFT",
+          quality_score: 0.0,
+          speed_score: 0.0,
+          cost_score: 0.0,
+          final_score: 0.0,
+        },
+      ],
+    });
+    expect(detail.entries[0].status).toBe("score_drift");
+    expect(detail.entries[0].reason_code).toBe("SCORE_DRIFT");
+    expect(detail.entries[0].final_score).toBe(0.0);
+
+    const outcome = describeRoundOutcome(
+      {
+        status: "completed",
+        overtaken: false,
+        winner_submission_id: 42,
+        void_reason: null,
+        entries: [{ ...detail.entries[0], role: "leader" }],
+      },
+      0.4
+    );
+    expect(outcome.label).toBe("Retained");
+    expect(outcome.hint).toContain("Leader drifted");
   });
 });
