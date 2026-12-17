@@ -1,11 +1,22 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { CheckCircle2, ShieldCheck, Sliders, Target } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Layers,
+  ShieldCheck,
+  Sliders,
+  Target,
+} from "lucide-react";
 import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
 import { auditRoundEntry } from "@/lib/api/audit-math";
 import { formatPercent, formatScore, truncateMiddle } from "@/lib/api/format";
 import type { RoundEvidence } from "@/lib/api/types";
+
+function formatAurocLabel(maxFpr: number): string {
+  return maxFpr < 1 ? `pAUROC(${maxFpr.toFixed(2)})` : "AUROC";
+}
 
 export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
   const scoredEntries = useMemo(
@@ -46,6 +57,64 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
     verifiedAtRule?.qualityDelta !== null &&
     verifiedAtRule?.qualityDelta !== undefined &&
     verifiedAtRule.qualityDelta <= 1e-3;
+
+  const ruleMaxFpr =
+    evidence.scoring_rule.metric === "auroc"
+      ? (evidence.scoring_rule.max_fpr ?? 1.0)
+      : (evidence.scoring_rule.auroc?.max_fpr ?? 1.0);
+  const aurocMetricName = formatAurocLabel(labelResult?.maxFpr ?? ruleMaxFpr);
+  const beta = evidence.scoring_rule.fbeta?.beta ?? 2;
+  const targetPrevalence =
+    evidence.scoring_rule.fbeta?.target_prevalence ?? null;
+  const isWeighted =
+    labelResult?.healthyNegativeWeight !== null &&
+    labelResult?.healthyNegativeWeight !== undefined;
+  const collapsedPairs = useMemo(
+    () =>
+      (interactiveAudit?.headSimilarities ?? []).filter(
+        (pair) => pair.flaggedCollapse
+      ),
+    [interactiveAudit]
+  );
+
+  const qualityHintParts: string[] = [];
+  if (
+    verifiedAtRule?.reportedQuality !== null &&
+    verifiedAtRule?.reportedQuality !== undefined
+  ) {
+    qualityHintParts.push(
+      `Reported ${formatScore(verifiedAtRule.reportedQuality)}`
+    );
+  } else {
+    qualityHintParts.push("Entry not scored");
+  }
+  if (verifiedAtRule) {
+    qualityHintParts.push(verifiedAtRule.labelAggregation);
+    if (verifiedAtRule.minCrownQuality !== null) {
+      qualityHintParts.push(
+        `floor ≥ ${verifiedAtRule.minCrownQuality.toFixed(2)}`
+      );
+    }
+  }
+
+  const negativesHint = labelResult
+    ? labelResult.negativesBreakdown.otherDiseaseTotal > 0
+      ? `${labelResult.positives} pos · ${labelResult.negatives} neg (${labelResult.negativesBreakdown.healthyTotal} healthy · ${labelResult.negativesBreakdown.otherDiseaseTotal} other)`
+      : `${labelResult.positives} pos · ${labelResult.negatives} neg`
+    : undefined;
+
+  const fbetaHintParts: string[] = [];
+  if (
+    labelResult?.adjustedFbeta !== null &&
+    labelResult?.adjustedFbeta !== undefined
+  ) {
+    fbetaHintParts.push(
+      `Chance-adjusted ${formatScore(labelResult.adjustedFbeta)}`
+    );
+  }
+  if (targetPrevalence !== null) {
+    fbetaHintParts.push(`${formatPercent(targetPrevalence, 0)} clinic prior`);
+  }
 
   return (
     <div className="space-y-6">
@@ -129,12 +198,7 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
                 : "—"}
             </span>
           }
-          hint={
-            verifiedAtRule?.reportedQuality !== null &&
-            verifiedAtRule?.reportedQuality !== undefined
-              ? `Validator reported ${formatScore(verifiedAtRule.reportedQuality)}`
-              : "Entry not scored"
-          }
+          hint={qualityHintParts.join(" · ")}
         />
         <StatTile
           icon={CheckCircle2}
@@ -152,12 +216,16 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
               </span>
             )
           }
-          hint={`${evidence.items.length} opaque studies · ${evidence.prediction_decimals} decimals`}
+          hint={
+            verifiedAtRule && verifiedAtRule.healthyStudyCount > 0
+              ? `${evidence.items.length} studies (${verifiedAtRule.healthyStudyCount} healthy) · ${evidence.prediction_decimals} decimals`
+              : `${evidence.items.length} opaque studies · ${evidence.prediction_decimals} decimals`
+          }
         />
         <StatTile
           icon={Target}
           tone="gold"
-          label={`${selectedLabel || "Label"} AUROC`}
+          label={`${selectedLabel || "Label"} ${aurocMetricName}`}
           value={
             <span className="tabular-nums">
               {labelResult?.auroc !== null && labelResult?.auroc !== undefined
@@ -165,26 +233,19 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
                 : "—"}
             </span>
           }
-          hint={
-            labelResult
-              ? `${labelResult.positives} pos · ${labelResult.negatives} neg`
-              : undefined
-          }
+          hint={negativesHint}
         />
         <StatTile
           icon={Sliders}
           tone="neutral"
-          label={`F${evidence.scoring_rule.fbeta?.beta ?? 2}-Beta @ ${threshold.toFixed(2)}`}
+          label={`F${beta}-Beta @ ${threshold.toFixed(2)}`}
           value={
             <span className="tabular-nums">
               {labelResult ? formatScore(labelResult.fbeta) : "—"}
             </span>
           }
           hint={
-            labelResult?.adjustedFbeta !== null &&
-            labelResult?.adjustedFbeta !== undefined
-              ? `Chance-adjusted ${formatScore(labelResult.adjustedFbeta)}`
-              : undefined
+            fbetaHintParts.length > 0 ? fbetaHintParts.join(" · ") : undefined
           }
         />
       </StatStrip>
@@ -197,15 +258,24 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
             title={`ROC Curve · ${selectedLabel}`}
             meta={
               labelResult.auroc !== null
-                ? `AUC ${formatScore(labelResult.auroc)}`
+                ? [
+                    `${labelResult.maxFpr < 1 ? `pAUC(${labelResult.maxFpr.toFixed(2)})` : "AUC"} ${formatScore(labelResult.auroc)}`,
+                    isWeighted && labelResult.healthyNegativeWeight !== null
+                      ? `${Math.round(labelResult.healthyNegativeWeight * 100)}/${Math.round((1 - labelResult.healthyNegativeWeight) * 100)} weighted`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
                 : "single class"
             }
             bodyClassName="p-5"
           >
             <RocSvg
               points={labelResult.roc}
+              maxFpr={labelResult.maxFpr}
+              weighted={isWeighted}
               operatingPoint={{
-                fpr: 1 - labelResult.confusion.specificity,
+                fpr: labelResult.confusion.weightedFpr,
                 tpr: labelResult.confusion.recall,
               }}
             />
@@ -253,7 +323,13 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-surface-subtle/65 p-4">
+            <div
+              className={`grid gap-3 rounded-xl border border-border bg-surface-subtle/65 p-4 ${
+                labelResult.confusion.clinicPpv !== null
+                  ? "grid-cols-2 sm:grid-cols-4"
+                  : "grid-cols-3"
+              }`}
+            >
               <div>
                 <p className="text-label font-medium text-muted">Sensitivity</p>
                 <p className="mt-1 font-mono text-body-lg font-semibold text-foreground tabular-nums">
@@ -261,20 +337,322 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
                 </p>
               </div>
               <div>
-                <p className="text-label font-medium text-muted">Specificity</p>
+                <p className="text-label font-medium text-muted">
+                  {isWeighted ? "Weighted Spec." : "Specificity"}
+                </p>
                 <p className="mt-1 font-mono text-body-lg font-semibold text-foreground tabular-nums">
-                  {formatPercent(labelResult.confusion.specificity)}
+                  {formatPercent(
+                    isWeighted
+                      ? labelResult.confusion.weightedSpecificity
+                      : labelResult.confusion.specificity
+                  )}
                 </p>
               </div>
               <div>
-                <p className="text-label font-medium text-muted">Precision</p>
+                <p className="text-label font-medium text-muted">
+                  Round Precision
+                </p>
                 <p className="mt-1 font-mono text-body-lg font-semibold text-foreground tabular-nums">
                   {formatPercent(labelResult.confusion.precision)}
                 </p>
               </div>
+              {labelResult.confusion.clinicPpv !== null &&
+              targetPrevalence !== null ? (
+                <div>
+                  <p className="text-label font-medium text-muted">
+                    Clinic PPV ({formatPercent(targetPrevalence, 0)})
+                  </p>
+                  <p className="mt-1 font-mono text-body-lg font-semibold text-accent tabular-nums">
+                    {formatPercent(labelResult.confusion.clinicPpv)}
+                  </p>
+                </div>
+              ) : null}
             </div>
+
+            {labelResult.negativesBreakdown.healthyTotal > 0 ||
+            labelResult.negativesBreakdown.otherDiseaseTotal > 0 ? (
+              <div className="space-y-3 rounded-xl border border-border bg-surface-subtle/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-label font-semibold tracking-label text-muted uppercase">
+                    Negative Stratification
+                  </p>
+                  {isWeighted && labelResult.healthyNegativeWeight !== null ? (
+                    <span className="font-mono text-micro text-muted tabular-nums">
+                      {Math.round(labelResult.healthyNegativeWeight * 100)}%
+                      healthy ·{" "}
+                      {Math.round(
+                        (1 - labelResult.healthyNegativeWeight) * 100
+                      )}
+                      % other-disease weight
+                    </span>
+                  ) : null}
+                </div>
+
+                <div
+                  className={`grid gap-3 ${
+                    labelResult.negativesBreakdown.otherDiseaseTotal > 0
+                      ? "sm:grid-cols-2"
+                      : "grid-cols-1"
+                  }`}
+                >
+                  {labelResult.negativesBreakdown.healthyTotal > 0 ? (
+                    <div className="rounded-lg border border-border bg-surface/70 px-3.5 py-2.5">
+                      <p className="text-micro font-medium text-muted">
+                        Healthy-Lung Negatives (all-zero)
+                      </p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2 font-mono tabular-nums">
+                        <span className="text-body font-semibold text-foreground">
+                          {labelResult.negativesBreakdown.healthySpecificity !==
+                          null
+                            ? `${formatPercent(labelResult.negativesBreakdown.healthySpecificity)} spec`
+                            : "—"}
+                        </span>
+                        <span className="text-caption text-secondary">
+                          {labelResult.negativesBreakdown.healthyFp} /{" "}
+                          {labelResult.negativesBreakdown.healthyTotal} FP
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {labelResult.negativesBreakdown.otherDiseaseTotal > 0 ? (
+                    <div className="rounded-lg border border-border bg-surface/70 px-3.5 py-2.5">
+                      <p className="text-micro font-medium text-muted">
+                        Other-Disease Negatives
+                      </p>
+                      <div className="mt-1 flex items-baseline justify-between gap-2 font-mono tabular-nums">
+                        <span className="text-body font-semibold text-foreground">
+                          {labelResult.negativesBreakdown
+                            .otherDiseaseSpecificity !== null
+                            ? `${formatPercent(labelResult.negativesBreakdown.otherDiseaseSpecificity)} spec`
+                            : "—"}
+                        </span>
+                        <span className="text-caption text-secondary">
+                          {labelResult.negativesBreakdown.otherDiseaseFp} /{" "}
+                          {labelResult.negativesBreakdown.otherDiseaseTotal} FP
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+
+                {labelResult.negativesBreakdown.competingLabelFps.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-micro font-medium text-muted">
+                      False positives by competing pathology
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {labelResult.negativesBreakdown.competingLabelFps.map(
+                        (comp) => {
+                          const fpRate =
+                            comp.total > 0 ? comp.fp / comp.total : 0;
+                          const highFp = fpRate >= 0.5;
+                          return (
+                            <span
+                              key={comp.label}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-caption tabular-nums ${
+                                highFp
+                                  ? "border-rust/35 bg-rust-dim/55 text-rust"
+                                  : "border-border bg-surface/75 text-secondary"
+                              }`}
+                            >
+                              <span className="font-sans font-medium capitalize">
+                                {comp.label}
+                              </span>
+                              <span>
+                                {comp.fp}/{comp.total} FP (
+                                {formatPercent(fpRate, 0)})
+                              </span>
+                            </span>
+                          );
+                        }
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </Panel>
         </div>
+      ) : null}
+
+      {interactiveAudit && evidence.labels.length > 0 ? (
+        <Panel
+          icon={Layers}
+          tone="accent"
+          title="Cross-Label Breakdown & Head Independence"
+          meta={[
+            `${interactiveAudit.labelAggregation} aggregation`,
+            interactiveAudit.minCrownQuality !== null
+              ? `crown floor ≥ ${interactiveAudit.minCrownQuality.toFixed(2)}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          bodyClassName="divide-y divide-border"
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-body-sm">
+              <thead>
+                <tr className="border-b border-border bg-surface-subtle/50 text-label font-semibold tracking-label text-muted uppercase">
+                  <th className="px-5 py-3">Pathology</th>
+                  <th className="px-5 py-3">Pos / Neg</th>
+                  <th className="px-5 py-3">{formatAurocLabel(ruleMaxFpr)}</th>
+                  <th className="px-5 py-3">q(AUC)</th>
+                  <th className="px-5 py-3">F{beta}</th>
+                  <th className="px-5 py-3">q(F{beta})</th>
+                  <th className="px-5 py-3">Label Q</th>
+                  <th className="px-5 py-3">Healthy Spec</th>
+                  {evidence.labels.length > 1 ? (
+                    <th className="px-5 py-3">Other-Dis Spec</th>
+                  ) : null}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border font-mono">
+                {evidence.labels.map((lbl) => {
+                  const res = interactiveAudit.labels[lbl];
+                  if (!res) return null;
+                  const isSelected = lbl === selectedLabel;
+                  return (
+                    <tr
+                      key={lbl}
+                      onClick={() => setSelectedLabel(lbl)}
+                      className={`cursor-pointer transition-colors hover:bg-surface-elevated/45 ${
+                        isSelected ? "bg-accent-dim/25" : ""
+                      } ${res.isEligible ? "" : "opacity-60"}`}
+                    >
+                      <td className="px-5 py-3 font-sans font-medium whitespace-nowrap text-foreground capitalize">
+                        {lbl}
+                        {!res.isEligible ? (
+                          <span className="ml-2 text-label text-rust">
+                            (excluded)
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                        {res.positives} / {res.negatives}
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                        {res.auroc !== null ? formatScore(res.auroc) : "—"}
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                        {res.qAuroc !== null ? formatScore(res.qAuroc) : "—"}
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                        {formatScore(res.fbeta)}
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                        {res.qFbeta !== null ? formatScore(res.qFbeta) : "—"}
+                      </td>
+                      <td className="px-5 py-3 font-semibold whitespace-nowrap tabular-nums text-accent">
+                        {res.q !== null ? formatScore(res.q) : "—"}
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                        {res.negativesBreakdown.healthySpecificity !== null
+                          ? formatPercent(
+                              res.negativesBreakdown.healthySpecificity
+                            )
+                          : "—"}
+                      </td>
+                      {evidence.labels.length > 1 ? (
+                        <td className="px-5 py-3 whitespace-nowrap tabular-nums text-secondary">
+                          {res.negativesBreakdown.otherDiseaseSpecificity !==
+                          null
+                            ? formatPercent(
+                                res.negativesBreakdown.otherDiseaseSpecificity
+                              )
+                            : "—"}
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {interactiveAudit.healthyStudyCount > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-subtle/35 px-5 py-3.5 text-caption">
+              <span className="font-medium text-secondary">
+                Multi-label healthy false-referral rate (any pathology ≥{" "}
+                {threshold.toFixed(2)})
+              </span>
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                {interactiveAudit.healthyAnyLabelFlagged} /{" "}
+                {interactiveAudit.healthyStudyCount} healthy scans (
+                {interactiveAudit.healthyOrReferralRate !== null
+                  ? formatPercent(interactiveAudit.healthyOrReferralRate)
+                  : "—"}
+                )
+              </span>
+            </div>
+          ) : null}
+
+          {interactiveAudit.headSimilarities.length > 0 ? (
+            <div className="space-y-3 px-5 py-4">
+              {collapsedPairs.length > 0 ? (
+                <div className="flex items-start gap-2.5 rounded-xl border border-rust/35 bg-rust-dim/55 px-4 py-3 text-caption text-rust">
+                  <AlertTriangle
+                    className="mt-0.5 size-4 shrink-0"
+                    aria-hidden
+                  />
+                  <div>
+                    <p className="font-semibold">
+                      Potential head collapse detected across{" "}
+                      {collapsedPairs.length} label pair
+                      {collapsedPairs.length === 1 ? "" : "s"}
+                    </p>
+                    <p className="mt-0.5 text-secondary">
+                      {collapsedPairs
+                        .map(
+                          (p) =>
+                            `${p.labelA} ↔ ${p.labelB} (${formatPercent(p.exactMatchRate, 0)} identical${p.pearsonR !== null ? `, r = ${p.pearsonR.toFixed(3)}` : ""})`
+                        )
+                        .join(" · ")}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-caption font-medium text-emerald">
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden />
+                  <span>
+                    All {evidence.labels.length} pathology heads produce
+                    distinct prediction vectors
+                  </span>
+                </div>
+              )}
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {interactiveAudit.headSimilarities.map((pair) => (
+                  <div
+                    key={`${pair.labelA}-${pair.labelB}`}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-caption ${
+                      pair.flaggedCollapse
+                        ? "border-rust/35 bg-rust-dim/40"
+                        : "border-border bg-surface-subtle/50"
+                    }`}
+                  >
+                    <span className="font-medium text-foreground capitalize">
+                      {pair.labelA} ↔ {pair.labelB}
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums ${
+                        pair.flaggedCollapse
+                          ? "font-semibold text-rust"
+                          : "text-secondary"
+                      }`}
+                    >
+                      {formatPercent(pair.exactMatchRate, 0)} eq ·{" "}
+                      {pair.pearsonR !== null
+                        ? `r=${pair.pearsonR.toFixed(2)}`
+                        : "const"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </Panel>
       ) : null}
     </div>
   );
@@ -282,12 +660,18 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
 
 function RocSvg({
   points,
+  maxFpr = 1.0,
+  weighted = false,
   operatingPoint,
 }: {
   points: readonly { fpr: number; tpr: number; threshold: number }[];
+  maxFpr?: number;
+  weighted?: boolean;
   operatingPoint?: { fpr: number; tpr: number };
 }) {
-  const gradId = `roc-auc-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const gradId = `roc-auc-${uid}`;
+  const clipId = `roc-band-${uid}`;
   const size = 320;
   const padLeft = 60;
   const padBottom = 46;
@@ -298,6 +682,7 @@ function RocSvg({
   const x = (fpr: number) => padLeft + fpr * plotW;
   const y = (tpr: number) => padTop + (1 - tpr) * plotH;
 
+  const isPartial = maxFpr < 1.0;
   const polyline = points.map((p) => `${x(p.fpr)},${y(p.tpr)}`).join(" ");
   const areaPath =
     points.length >= 2
@@ -321,6 +706,16 @@ function RocSvg({
           <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.26" />
           <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
         </linearGradient>
+        {isPartial ? (
+          <clipPath id={clipId}>
+            <rect
+              x={padLeft}
+              y={padTop}
+              width={maxFpr * plotW}
+              height={plotH}
+            />
+          </clipPath>
+        ) : null}
       </defs>
 
       {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
@@ -368,7 +763,9 @@ function RocSvg({
         textAnchor="middle"
         className="fill-muted text-micro font-semibold tracking-label uppercase"
       >
-        False Positive Rate (FPR)
+        {weighted
+          ? "Weighted False Positive Rate (FPR)"
+          : "False Positive Rate (FPR)"}
       </text>
       <text
         x={14}
@@ -388,16 +785,64 @@ function RocSvg({
         strokeDasharray="4 4"
         strokeWidth={1}
       />
-      {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
-      {polyline ? (
-        <polyline
-          fill="none"
-          points={polyline}
-          className="stroke-accent"
-          strokeWidth={2.25}
-          strokeLinejoin="round"
-        />
-      ) : null}
+
+      {isPartial ? (
+        <>
+          {polyline ? (
+            <polyline
+              fill="none"
+              points={polyline}
+              className="stroke-muted/45"
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              strokeLinejoin="round"
+            />
+          ) : null}
+          <g clipPath={`url(#${clipId})`}>
+            {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
+            {polyline ? (
+              <polyline
+                fill="none"
+                points={polyline}
+                className="stroke-accent"
+                strokeWidth={2.25}
+                strokeLinejoin="round"
+              />
+            ) : null}
+          </g>
+          <line
+            x1={x(maxFpr)}
+            x2={x(maxFpr)}
+            y1={padTop}
+            y2={padTop + plotH}
+            className="stroke-accent/70"
+            strokeDasharray="4 3"
+            strokeWidth={1.25}
+          />
+          <text
+            x={x(maxFpr) + 5}
+            y={padTop + 10}
+            textAnchor="start"
+            className="fill-accent font-mono text-micro font-semibold tabular-nums"
+          >
+            FPR ≤ {maxFpr.toFixed(2)}
+          </text>
+        </>
+      ) : (
+        <>
+          {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
+          {polyline ? (
+            <polyline
+              fill="none"
+              points={polyline}
+              className="stroke-accent"
+              strokeWidth={2.25}
+              strokeLinejoin="round"
+            />
+          ) : null}
+        </>
+      )}
+
       {operatingPoint ? (
         <g>
           <line
