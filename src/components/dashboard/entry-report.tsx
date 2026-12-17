@@ -167,6 +167,17 @@ export function EntryQualityBreakdown({
           </p>
         </div>
       </div>
+
+      {qb.label_aggregation === "geometric" ? (
+        <p className="sm:col-span-2 text-caption text-muted">
+          Factor summaries above are arithmetic means across eligible labels;
+          overall Quality (Q) is the{" "}
+          <span className="font-medium text-secondary">geometric mean</span> of
+          each label&apos;s blended <span className="font-mono">Label Q</span>{" "}
+          below, so overall Q is lower than the arithmetic factor blend whenever
+          per-label scores diverge.
+        </p>
+      ) : null}
     </Panel>
   );
 }

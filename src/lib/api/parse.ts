@@ -166,7 +166,9 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
     ? {
         weight: asNumber(obj.auroc.weight, 0.8),
         ...(aurocMaxFpr !== null ? { max_fpr: aurocMaxFpr } : {}),
-        curve: parseCurve(obj.auroc.curve),
+        ...(isRecord(obj.auroc.curve)
+          ? { curve: parseCurve(obj.auroc.curve) }
+          : {}),
       }
     : undefined;
 
@@ -181,7 +183,9 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
         ...(fbetaTargetPrev !== null
           ? { target_prevalence: fbetaTargetPrev }
           : {}),
-        curve: parseCurve(obj.fbeta.curve),
+        ...(isRecord(obj.fbeta.curve)
+          ? { curve: parseCurve(obj.fbeta.curve) }
+          : {}),
       }
     : undefined;
 
