@@ -531,15 +531,20 @@ export type EntryAuditResult = {
 };
 
 function roundHalfToEven(value: number, decimals: number): number {
+  if (!Number.isFinite(value) || decimals > 15) return value;
   const factor = 10 ** decimals;
+  if (!Number.isFinite(factor)) return value;
   const scaled = value * factor;
+  if (!Number.isFinite(scaled)) return value;
   const floored = Math.floor(scaled);
   const diff = scaled - floored;
   let rounded: number;
-  if (Math.abs(diff - 0.5) <= 1e-12) {
-    rounded = floored % 2 === 0 ? floored : floored + 1;
+  if (diff > 0.5) {
+    rounded = floored + 1;
+  } else if (diff < 0.5) {
+    rounded = floored;
   } else {
-    rounded = Math.round(scaled);
+    rounded = floored % 2 === 0 ? floored : floored + 1;
   }
   return rounded / factor;
 }
@@ -594,7 +599,11 @@ export function auditRoundEntry(
         if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) {
           return null;
         }
-        cleaned[lbl] = roundHalfToEven(v, decimals);
+        const rounded = roundHalfToEven(v, decimals);
+        if (!Number.isFinite(rounded) || rounded < 0 || rounded > 1) {
+          return null;
+        }
+        cleaned[lbl] = rounded;
       }
       return cleaned;
     }

@@ -720,6 +720,49 @@ describe("audit-math", () => {
     });
     // i0 is positive for tb and invalidated -> scored 0.0 (below both negatives 0.1), so tb AUROC = 0.5 (not 1.0!)
     expect(partialInvalidRes.labels.tb?.auroc).toBeCloseTo(0.5, 6);
+
+    // Non-tie just above midpoint (0.2005000000000001 at 3 decimals) must round UP to 0.201, not tie 0.2
+    const midpointBoundaryRes = auditRoundEntry(
+      {
+        ...fbetaEvidence,
+        items: [
+          { opaque_item_id: "pos", labels: { tb: 1 as const } },
+          { opaque_item_id: "neg", labels: { tb: 0 as const } },
+        ],
+      },
+      {
+        ...stubEntry,
+        quality_score: null,
+        final_score: null,
+        predictions: {
+          pos: { tb: 0.2005000000000001 },
+          neg: { tb: 0.2 },
+        },
+      }
+    );
+    expect(midpointBoundaryRes.labels.tb?.auroc).toBe(1);
+
+    // Extreme prediction_decimals (>= 309) must remain finite and terminate cleanly (never NaN-loop)
+    const hugeDecimalsRes = auditRoundEntry(
+      {
+        ...fbetaEvidence,
+        prediction_decimals: 309,
+      },
+      {
+        ...stubEntry,
+        quality_score: null,
+        final_score: null,
+        predictions: {
+          p0: { tb: 0.9 },
+          p1: { tb: 0.8 },
+          n0: { tb: 0.1 },
+          n1: { tb: 0.05 },
+          n2: { tb: 0.02 },
+        },
+      }
+    );
+    expect(hugeDecimalsRes.labels.tb?.auroc).toBe(1);
+    expect(hugeDecimalsRes.recomputedQuality).toBe(1);
   });
 });
 

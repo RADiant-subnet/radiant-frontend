@@ -211,7 +211,11 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
               <span className="text-secondary">
                 {verifiedAtRule?.qualityDelta !== null &&
                 verifiedAtRule?.qualityDelta !== undefined
-                  ? `Δ ${verifiedAtRule.qualityDelta.toFixed(4)}`
+                  ? `Δ ${
+                      verifiedAtRule.qualityDelta < 1e-4
+                        ? verifiedAtRule.qualityDelta.toExponential(2)
+                        : verifiedAtRule.qualityDelta.toFixed(6)
+                    }`
                   : "N/A"}
               </span>
             )
