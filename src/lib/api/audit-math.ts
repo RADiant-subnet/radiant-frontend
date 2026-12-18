@@ -521,6 +521,7 @@ export type EntryAuditResult = {
   recomputedQuality: number | null;
   reportedQuality: number | null;
   qualityDelta: number | null;
+  metricAggregation: "arithmetic" | "geometric";
   labelAggregation: "arithmetic" | "geometric";
   minCrownQuality: number | null;
   healthyStudyCount: number;
@@ -612,6 +613,8 @@ export function auditRoundEntry(
   const results: Record<string, LabelAuditResult> = {};
   const rawPredsByLabel: Record<string, (number | null)[]> = {};
   const scoredByLabel: Record<string, number[]> = {};
+  const metricAggregation =
+    rule.metric_aggregation === "geometric" ? "geometric" : "arithmetic";
   const labelAggregation =
     rule.label_aggregation === "geometric" ? "geometric" : "arithmetic";
   const minCrownQuality =
@@ -728,7 +731,26 @@ export function auditRoundEntry(
     } else if (rule.metric === "fbeta" && qFbeta !== null) {
       q = qFbeta;
     } else if (qAuroc !== null && qFbeta !== null) {
-      q = aurocWeight * qAuroc + fbetaWeight * qFbeta;
+      if (metricAggregation === "geometric") {
+        const wPair = aurocWeight + fbetaWeight;
+        if (qAuroc <= 0 || qFbeta <= 0 || wPair <= 0) {
+          q = 0;
+        } else {
+          q = Math.max(
+            0,
+            Math.min(
+              1,
+              Math.exp(
+                (aurocWeight * Math.log(qAuroc) +
+                  fbetaWeight * Math.log(qFbeta)) /
+                  wPair
+              )
+            )
+          );
+        }
+      } else {
+        q = aurocWeight * qAuroc + fbetaWeight * qFbeta;
+      }
     }
 
     const isEligible =
@@ -813,6 +835,7 @@ export function auditRoundEntry(
     recomputedQuality,
     reportedQuality,
     qualityDelta,
+    metricAggregation,
     labelAggregation,
     minCrownQuality,
     healthyStudyCount,

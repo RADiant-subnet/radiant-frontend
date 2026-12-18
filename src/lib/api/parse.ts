@@ -195,6 +195,7 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
   return {
     name: asNullableString(obj.name) ?? undefined,
     metric: asString(obj.metric, "auroc_fbeta"),
+    metric_aggregation: asNullableString(obj.metric_aggregation) ?? undefined,
     label_aggregation: asNullableString(obj.label_aggregation) ?? undefined,
     ...(healthyNegWeight !== null
       ? { healthy_negative_weight: healthyNegWeight }
@@ -434,10 +435,12 @@ function parseQualityBreakdown(raw: unknown): QualityBreakdown | null {
   const fbeta = isRecord(raw.fbeta) ? raw.fbeta : {};
   const auMaxFpr = asNullableNumber(auroc.max_fpr);
   const fbTargetPrev = asNullableNumber(fbeta.target_prevalence);
+  const metricAgg = asNullableString(raw.metric_aggregation);
   const labelAgg = asNullableString(raw.label_aggregation);
   const healthyNegWeight = asNullableNumber(raw.healthy_negative_weight);
   return {
     metric: "auroc_fbeta",
+    ...(metricAgg !== null ? { metric_aggregation: metricAgg } : {}),
     ...(labelAgg !== null ? { label_aggregation: labelAgg } : {}),
     ...(healthyNegWeight !== null
       ? { healthy_negative_weight: healthyNegWeight }

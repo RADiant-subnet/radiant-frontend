@@ -93,7 +93,19 @@ export function EntryQualityBreakdown({
       ? `pAUROC(${qb.auroc.max_fpr.toFixed(2)})`
       : "AUROC";
   const metaParts: string[] = [];
-  if (qb.label_aggregation) metaParts.push(`${qb.label_aggregation} mean`);
+  if (
+    qb.metric_aggregation === "geometric" &&
+    qb.label_aggregation === "geometric"
+  ) {
+    metaParts.push("geometric metric & label mean");
+  } else {
+    if (qb.metric_aggregation) {
+      metaParts.push(`${qb.metric_aggregation} metric mean`);
+    }
+    if (qb.label_aggregation) {
+      metaParts.push(`${qb.label_aggregation} label mean`);
+    }
+  }
   if (qb.healthy_negative_weight !== undefined) {
     metaParts.push(
       `${Math.round(qb.healthy_negative_weight * 100)}/${Math.round((1 - qb.healthy_negative_weight) * 100)} healthy/other neg`
@@ -168,14 +180,33 @@ export function EntryQualityBreakdown({
         </div>
       </div>
 
-      {qb.label_aggregation === "geometric" ? (
+      {qb.metric_aggregation === "geometric" ||
+      qb.label_aggregation === "geometric" ? (
         <p className="sm:col-span-2 text-caption text-muted">
-          Factor summaries above are arithmetic means across eligible labels;
-          overall Quality (Q) is the{" "}
-          <span className="font-medium text-secondary">geometric mean</span> of
-          each label&apos;s blended <span className="font-mono">Label Q</span>{" "}
-          below, so overall Q is lower than the arithmetic factor blend whenever
-          per-label scores diverge.
+          Factor summaries above are arithmetic means across eligible labels.{" "}
+          {qb.metric_aggregation === "geometric" ? (
+            <>
+              Each label&apos;s <span className="font-mono">Label Q</span> is
+              the{" "}
+              <span className="font-medium text-secondary">
+                weighted geometric mean
+              </span>{" "}
+              of its curved {aurocTitle} and F{qb.fbeta.beta ?? 2} factors (a
+              zero in either factor collapses that label to 0.0)
+              {qb.label_aggregation === "geometric" ? ", and overall " : "."}
+            </>
+          ) : (
+            "Overall "
+          )}
+          {qb.label_aggregation === "geometric" ? (
+            <>
+              Quality (Q) is the{" "}
+              <span className="font-medium text-secondary">geometric mean</span>{" "}
+              of each label&apos;s <span className="font-mono">Label Q</span>{" "}
+              below, so overall Q is lower than the arithmetic factor blend
+              whenever factors or per-label scores diverge.
+            </>
+          ) : null}
         </p>
       ) : null}
     </Panel>

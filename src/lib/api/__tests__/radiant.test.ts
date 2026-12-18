@@ -25,6 +25,8 @@ import {
   parseCampaignSubmissionDetail,
   parseLeaderHistory,
   parseRoundDetail,
+  parseRoundEntryReport,
+  parseRoundEvidence,
   parseRoundsPage,
   parseScoreProgress,
   parseSubmissionLookup,
@@ -1359,5 +1361,305 @@ describe("single-image inference API & score_drift status", () => {
     );
     expect(outcome.label).toBe("Retained");
     expect(outcome.hint).toContain("Leader drifted");
+  });
+});
+
+describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-002)", () => {
+  it("matches validator round/quality.py for dual-geometric testnet-cxr-002 and preserves metric_aggregation in parsers", () => {
+    const labels = ["tuberculosis", "silicosis", "pneumonia", "fibrosis"];
+    const items: Array<{
+      opaque_item_id: string;
+      labels: Record<string, 0 | 1>;
+    }> = [];
+    let idx = 0;
+    for (let k = 0; k < 50; k += 1) {
+      items.push({
+        opaque_item_id: `i${idx++}`,
+        labels: Object.fromEntries(labels.map((l) => [l, 0 as 0 | 1])),
+      });
+    }
+    for (const lbl of labels) {
+      for (let k = 0; k < 10; k += 1) {
+        items.push({
+          opaque_item_id: `i${idx++}`,
+          labels: Object.fromEntries(
+            labels.map((l) => [l, (l === lbl ? 1 : 0) as 0 | 1])
+          ),
+        });
+      }
+    }
+    for (const pair of [
+      ["tuberculosis", "silicosis"],
+      ["pneumonia", "fibrosis"],
+    ]) {
+      for (let k = 0; k < 5; k += 1) {
+        items.push({
+          opaque_item_id: `i${idx++}`,
+          labels: Object.fromEntries(
+            labels.map((l) => [l, (pair.includes(l) ? 1 : 0) as 0 | 1])
+          ),
+        });
+      }
+    }
+
+    const scoringRuleRaw = {
+      name: "weighted_quality_speed_cost_v2",
+      metric: "auroc_fbeta",
+      metric_aggregation: "geometric",
+      label_aggregation: "geometric",
+      healthy_negative_weight: 0.55,
+      weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+      overtake_epsilon: 0.01,
+      min_crown_quality: 0.4,
+      auroc: {
+        weight: 0.6,
+        max_fpr: 0.3,
+        curve: {
+          chance: 0.5,
+          knee: 0.85,
+          knee_value: 0.7,
+          lower_curvature: 2.0,
+          curvature: 2.0,
+        },
+      },
+      fbeta: {
+        weight: 0.4,
+        beta: 2.0,
+        threshold: 0.2,
+        target_prevalence: 0.05,
+        curve: {
+          chance: 0.0,
+          knee: 0.8,
+          knee_value: 0.8,
+          lower_curvature: 2.0,
+          curvature: 2.0,
+        },
+      },
+    };
+
+    // 1) Parsers preserve metric_aggregation on campaign, round evidence, and entry report
+    const parsedCampaign = parseCampaign({
+      campaign_id: "testnet-cxr-002",
+      title: "Testnet CXR 002",
+      status: "open",
+      manifest_hash: "sha256:" + "c".repeat(64),
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "testnet-cxr-002",
+        labels,
+        scoring_rule: scoringRuleRaw,
+      },
+    });
+    expect(parsedCampaign.manifest.scoring_rule.metric_aggregation).toBe(
+      "geometric"
+    );
+    expect(parsedCampaign.manifest.scoring_rule.healthy_negative_weight).toBe(
+      0.55
+    );
+
+    const parsedReport = parseRoundEntryReport({
+      entry_id: 1,
+      round_id: 9,
+      submission_id: 50,
+      sha256: "sha256:" + "e".repeat(64),
+      hotkey: "5Geom",
+      role: "challenger",
+      status: "scored",
+      quality_score: 0.942936,
+      final_score: 0.942936,
+      quality_breakdown: {
+        metric: "auroc_fbeta",
+        metric_aggregation: "geometric",
+        label_aggregation: "geometric",
+        healthy_negative_weight: 0.55,
+        auroc: {
+          weight: 0.6,
+          max_fpr: 0.3,
+          mean_raw: 0.996765,
+          quality_score: 0.999442,
+        },
+        fbeta: {
+          weight: 0.4,
+          beta: 2.0,
+          threshold: 0.2,
+          target_prevalence: 0.05,
+          mean_raw: 0.934264,
+          mean_adjusted: 0.916965,
+          quality_score: 0.889386,
+        },
+      },
+      per_label_metrics: {},
+    });
+    expect(parsedReport.quality_breakdown?.metric_aggregation).toBe(
+      "geometric"
+    );
+    expect(parsedReport.quality_breakdown?.label_aggregation).toBe("geometric");
+
+    const parsedEvidence = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 9,
+      campaign_id: "testnet-cxr-002",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 300,
+      manifest_hash: "sha256:" + "c".repeat(64),
+      labels,
+      prediction_decimals: 3,
+      overtake_epsilon: 0.01,
+      eligible_labels: labels,
+      skipped_labels: [],
+      items,
+      scoring_rule: scoringRuleRaw,
+      entries: [],
+    });
+    expect(parsedEvidence.scoring_rule.metric_aggregation).toBe("geometric");
+
+    const baseEntry = {
+      entry_id: 1,
+      round_id: 9,
+      submission_id: 50,
+      sha256: "sha256:" + "e".repeat(64),
+      hotkey: "5Geom",
+      role: "challenger" as const,
+      status: "scored" as const,
+      reason_code: null,
+      speed_score: 1,
+      cost_score: 1,
+      host_load_s: 2,
+      host_eval_s: 8,
+      sandbox_wall_s: 10,
+      cost_usd: 0.01,
+      gpu_requested: "T4",
+      gpu_observed: "T4",
+      cpus_requested: 2,
+      memory_mib_requested: 4096,
+      failed_items: 0,
+      commit_block: 300,
+      quality_breakdown: null,
+      per_label_metrics: {},
+      completed_at: null,
+    };
+
+    // 2) Realistic asymmetric model: fibrosis misses 3 pos + 3 healthy FP -> Python Q = 0.942936
+    const asymRes = auditRoundEntry(parsedEvidence, {
+      ...baseEntry,
+      quality_score: 0.942936,
+      final_score: 0.942936,
+      predictions: Object.fromEntries(
+        items.map((it, j) => [
+          it.opaque_item_id,
+          Object.fromEntries(
+            labels.map((l) => [
+              l,
+              it.labels[l]
+                ? l === "fibrosis" && j >= 97
+                  ? 0.15
+                  : 0.85
+                : l === "fibrosis" && j < 3
+                  ? 0.25
+                  : 0.05,
+            ])
+          ),
+        ])
+      ),
+    });
+    expect(asymRes.metricAggregation).toBe("geometric");
+    expect(asymRes.labelAggregation).toBe("geometric");
+    expect(asymRes.recomputedQuality).toBeCloseTo(0.942936, 6);
+    expect(asymRes.qualityDelta!).toBeLessThanOrEqual(1e-6);
+    expect(asymRes.labels.fibrosis?.q).toBeCloseTo(0.79055, 5);
+
+    // 3) Uncalibrated high-pAUROC / dead-threshold (< 0.20 everywhere) -> exact Q = 0.0
+    const deadThrRes = auditRoundEntry(parsedEvidence, {
+      ...baseEntry,
+      quality_score: 0,
+      final_score: 0,
+      predictions: Object.fromEntries(
+        items.map((it) => [
+          it.opaque_item_id,
+          Object.fromEntries(
+            labels.map((l) => [l, it.labels[l] ? 0.19 : 0.05])
+          ),
+        ])
+      ),
+    });
+    expect(deadThrRes.labels.tuberculosis?.qAuroc).toBe(1);
+    expect(deadThrRes.labels.tuberculosis?.qFbeta).toBe(0);
+    expect(deadThrRes.labels.tuberculosis?.q).toBe(0);
+    expect(deadThrRes.recomputedQuality).toBe(0);
+    expect(deadThrRes.qualityDelta).toBe(0);
+
+    // 4) 3 perfect heads + 1 dead-threshold head -> exact Q = 0.0 (cross-label geometric collapse)
+    const oneDeadRes = auditRoundEntry(parsedEvidence, {
+      ...baseEntry,
+      quality_score: 0,
+      final_score: 0,
+      predictions: Object.fromEntries(
+        items.map((it) => [
+          it.opaque_item_id,
+          Object.fromEntries(
+            labels.map((l) => [
+              l,
+              l === "tuberculosis"
+                ? it.labels[l]
+                  ? 0.19
+                  : 0.05
+                : it.labels[l]
+                  ? 0.9
+                  : 0.05,
+            ])
+          ),
+        ])
+      ),
+    });
+    expect(oneDeadRes.labels.tuberculosis?.q).toBe(0);
+    expect(oneDeadRes.labels.silicosis?.q).toBe(1);
+    expect(oneDeadRes.recomputedQuality).toBe(0);
+    expect(oneDeadRes.qualityDelta).toBe(0);
+
+    // 5) Oracle abnormal-only single-head detector under 55/45 + dual geometric -> Python Q = 0.060008
+    const abnRes = auditRoundEntry(parsedEvidence, {
+      ...baseEntry,
+      quality_score: 0.060008,
+      final_score: 0.060008,
+      predictions: Object.fromEntries(
+        items.map((it) => {
+          const isSick = Object.values(it.labels).some((v) => v === 1);
+          return [
+            it.opaque_item_id,
+            Object.fromEntries(labels.map((l) => [l, isSick ? 0.9 : 0.05])),
+          ];
+        })
+      ),
+    });
+    expect(abnRes.recomputedQuality).toBeCloseTo(0.060008, 6);
+    expect(abnRes.qualityDelta!).toBeLessThanOrEqual(1e-6);
+
+    // 6) Legacy manifest without metric_aggregation defaults to arithmetic
+    const legacyEvidence = parseRoundEvidence({
+      ...parsedEvidence,
+      campaign_id: "testnet-cxr-001",
+      scoring_rule: {
+        ...scoringRuleRaw,
+        metric_aggregation: undefined,
+        label_aggregation: undefined,
+      },
+    });
+    const legacyRes = auditRoundEntry(legacyEvidence, {
+      ...baseEntry,
+      quality_score: 0.6,
+      final_score: 0.6,
+      predictions: Object.fromEntries(
+        items.map((it) => [
+          it.opaque_item_id,
+          Object.fromEntries(
+            labels.map((l) => [l, it.labels[l] ? 0.19 : 0.05])
+          ),
+        ])
+      ),
+    });
+    expect(legacyRes.metricAggregation).toBe("arithmetic");
+    expect(legacyRes.labelAggregation).toBe("arithmetic");
+    expect(legacyRes.recomputedQuality).toBeCloseTo(0.6, 6);
   });
 });

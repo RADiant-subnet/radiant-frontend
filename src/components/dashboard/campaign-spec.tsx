@@ -126,9 +126,14 @@ export function CampaignMetadata({
             <Row label="Scoring rule">
               <span className="text-secondary">
                 {rule.name} (speed &amp; cost quality-gated by Q
-                {rule.label_aggregation === "geometric"
-                  ? " · geometric label mean"
-                  : ""}
+                {rule.metric_aggregation === "geometric" &&
+                rule.label_aggregation === "geometric"
+                  ? " · geometric metric & label mean"
+                  : rule.metric_aggregation === "geometric"
+                    ? " · geometric metric mean"
+                    : rule.label_aggregation === "geometric"
+                      ? " · geometric label mean"
+                      : ""}
                 {rule.healthy_negative_weight !== undefined
                   ? ` · ${Math.round(rule.healthy_negative_weight * 100)}/${Math.round((1 - rule.healthy_negative_weight) * 100)} neg weighting`
                   : ""}
