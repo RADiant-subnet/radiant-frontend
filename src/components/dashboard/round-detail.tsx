@@ -18,7 +18,11 @@ import {
   formatScore,
   formatUtc,
 } from "@/lib/api/format";
-import { describeRoundOutcome, formatQualityFloor } from "@/lib/api/scoring";
+import {
+  describeRoundOutcome,
+  formatQualityFloor,
+  pickTopScoredEntry,
+} from "@/lib/api/scoring";
 import { blockExplorerHref, campaignHref, roundAuditHref } from "@/lib/routes";
 import type { Campaign, NetworkName, RoundDetail } from "@/lib/api/types";
 
@@ -175,9 +179,7 @@ export function RoundStats({
       : round.started_at
         ? elapsedBetween(round.started_at, now)
         : null;
-  const topScore =
-    round.entries.find((e) => e.status === "scored" && e.final_score !== null)
-      ?.final_score ?? null;
+  const topScore = pickTopScoredEntry(round.entries)?.final_score ?? null;
   const outcome = describeRoundOutcome(round, minCrownQuality);
 
   return (

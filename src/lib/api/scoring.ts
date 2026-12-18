@@ -4,6 +4,7 @@ import type {
   RoundDetail,
   RoundSummary,
   ScoreProgressEntry,
+  ScoreProgressPoint,
   StateTone,
 } from "@/lib/api/types";
 
@@ -167,6 +168,58 @@ export function isScoredProgressEntry(
     entry.final_score !== null &&
     Number.isFinite(entry.final_score)
   );
+}
+
+/**
+ * Select the highest-scoring entry whose status is `"scored"` with a finite `final_score`,
+ * without relying on upstream array sort order.
+ */
+export function pickTopScoredEntry<
+  T extends { status: EntryStatus; final_score: number | null },
+>(entries: readonly T[]): T | null {
+  let best: T | null = null;
+  let bestScore = -Infinity;
+  for (const entry of entries) {
+    if (
+      entry.status === "scored" &&
+      entry.final_score !== null &&
+      Number.isFinite(entry.final_score) &&
+      entry.final_score > bestScore
+    ) {
+      best = entry;
+      bestScore = entry.final_score;
+    }
+  }
+  return best;
+}
+
+/**
+ * Return the chartable leader score for a progress point, suppressing persisted
+ * `0.0` scores when the retained winner (or every entry in a vacant round) was
+ * non-scored (`failed`, `score_drift`, `infra_failed`).
+ */
+export function effectiveLeaderScore(
+  point: Pick<
+    ScoreProgressPoint,
+    "leader_score" | "winner_submission_id" | "entries"
+  >
+): number | null {
+  if (point.leader_score === null || !Number.isFinite(point.leader_score)) {
+    return null;
+  }
+  if (point.entries.length > 0) {
+    if (point.winner_submission_id !== null) {
+      const winnerEntry = point.entries.find(
+        (e) => e.submission_id === point.winner_submission_id
+      );
+      if (winnerEntry && !isScoredProgressEntry(winnerEntry)) {
+        return null;
+      }
+    } else if (point.entries.every((e) => !isScoredProgressEntry(e))) {
+      return null;
+    }
+  }
+  return point.leader_score;
 }
 
 export type ProgressPointEntrySummary = {

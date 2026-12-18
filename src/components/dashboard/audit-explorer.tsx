@@ -13,7 +13,10 @@ import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
 import { EntryStatusChip } from "@/components/dashboard/status-chip";
 import { auditRoundEntry } from "@/lib/api/audit-math";
 import { formatPercent, formatScore, truncateMiddle } from "@/lib/api/format";
-import { describeNonScoredAuditEntry } from "@/lib/api/scoring";
+import {
+  describeNonScoredAuditEntry,
+  pickTopScoredEntry,
+} from "@/lib/api/scoring";
 import type { RoundEvidence } from "@/lib/api/types";
 
 function formatAurocLabel(maxFpr: number): string {
@@ -21,13 +24,13 @@ function formatAurocLabel(maxFpr: number): string {
 }
 
 export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
-  const scoredEntries = useMemo(
-    () => evidence.entries.filter((e) => e.status === "scored"),
+  const topScoredEntry = useMemo(
+    () => pickTopScoredEntry(evidence.entries),
     [evidence.entries]
   );
 
   const [selectedEntryId, setSelectedEntryId] = useState<number>(
-    scoredEntries[0]?.entry_id ?? evidence.entries[0]?.entry_id ?? 0
+    topScoredEntry?.entry_id ?? evidence.entries[0]?.entry_id ?? 0
   );
   const [selectedLabel, setSelectedLabel] = useState<string>(
     evidence.eligible_labels[0] ?? evidence.labels[0] ?? ""
@@ -209,13 +212,13 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
         ) : entry ? (
           <div className="ml-auto flex flex-wrap items-center gap-3">
             <EntryStatusChip status={entry.status} />
-            {scoredEntries.length > 0 ? (
+            {topScoredEntry ? (
               <button
                 type="button"
-                onClick={() => setSelectedEntryId(scoredEntries[0].entry_id)}
+                onClick={() => setSelectedEntryId(topScoredEntry.entry_id)}
                 className="rounded-lg border border-border bg-surface px-3 py-1.5 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
               >
-                Inspect top scored entry (#{scoredEntries[0].submission_id})
+                Inspect top scored entry (#{topScoredEntry.submission_id})
               </button>
             ) : null}
           </div>

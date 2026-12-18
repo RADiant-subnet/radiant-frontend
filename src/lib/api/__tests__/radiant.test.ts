@@ -43,9 +43,11 @@ import {
 import {
   describeNonScoredAuditEntry,
   describeRoundOutcome,
+  effectiveLeaderScore,
   isQualityGatedScoringRule,
   isScoredProgressEntry,
   minCrownQualityFor,
+  pickTopScoredEntry,
   summarizeProgressPointEntries,
 } from "@/lib/api/scoring";
 import { buildSubmissionsView } from "@/lib/api/submissions-view";
@@ -1835,5 +1837,71 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
       reason_code: null,
     });
     expect(running?.tone).toBe("neutral");
+  });
+
+  it("picks highest finite scored entry regardless of order and suppresses non-scored leader_score", () => {
+    const unsorted = [
+      {
+        entry_id: 1,
+        submission_id: 10,
+        hotkey: "5A",
+        role: "challenger" as const,
+        status: "scored" as const,
+        final_score: 0.42,
+        quality_score: 0.4,
+      },
+      {
+        entry_id: 2,
+        submission_id: 11,
+        hotkey: "5B",
+        role: "challenger" as const,
+        status: "score_drift" as const,
+        final_score: 0.0,
+        quality_score: 0.0,
+      },
+      {
+        entry_id: 3,
+        submission_id: 12,
+        hotkey: "5C",
+        role: "leader" as const,
+        status: "scored" as const,
+        final_score: 0.81,
+        quality_score: 0.78,
+      },
+    ];
+    expect(pickTopScoredEntry(unsorted)?.entry_id).toBe(3);
+    expect(
+      pickTopScoredEntry([
+        { status: "score_drift" as const, final_score: 0.0 },
+        { status: "failed" as const, final_score: 0.0 },
+      ])
+    ).toBeNull();
+
+    // Retained drifted leader with persisted 0.0 must not plot as winning score
+    expect(
+      effectiveLeaderScore({
+        leader_score: 0.0,
+        winner_submission_id: 11,
+        entries: unsorted,
+      })
+    ).toBeNull();
+
+    // Vacant round where every entry failed/drifted must not plot as winning score
+    expect(
+      effectiveLeaderScore({
+        leader_score: 0.0,
+        winner_submission_id: null,
+        entries: [unsorted[1]],
+      })
+    ).toBeNull();
+
+    // Scored winner retains its leader_score
+    expect(
+      effectiveLeaderScore({
+        leader_score: 0.81,
+        winner_submission_id: 12,
+        entries: unsorted,
+      })
+    ).toBe(0.81);
   });
 });
