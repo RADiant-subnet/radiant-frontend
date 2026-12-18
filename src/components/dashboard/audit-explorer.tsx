@@ -89,7 +89,18 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
     qualityHintParts.push("Entry not scored");
   }
   if (verifiedAtRule) {
-    qualityHintParts.push(verifiedAtRule.labelAggregation);
+    if (
+      verifiedAtRule.metricAggregation === "geometric" &&
+      verifiedAtRule.labelAggregation === "geometric"
+    ) {
+      qualityHintParts.push("dual geometric");
+    } else if (verifiedAtRule.metricAggregation === "geometric") {
+      qualityHintParts.push(
+        `geometric metric · ${verifiedAtRule.labelAggregation} label`
+      );
+    } else {
+      qualityHintParts.push(verifiedAtRule.labelAggregation);
+    }
     if (verifiedAtRule.minCrownQuality !== null) {
       qualityHintParts.push(
         `floor ≥ ${verifiedAtRule.minCrownQuality.toFixed(2)}`
@@ -486,7 +497,12 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
           tone="accent"
           title="Cross-Label Breakdown & Head Independence"
           meta={[
-            `${interactiveAudit.labelAggregation} aggregation`,
+            interactiveAudit.metricAggregation === "geometric" &&
+            interactiveAudit.labelAggregation === "geometric"
+              ? "geometric metric & label aggregation"
+              : interactiveAudit.metricAggregation === "geometric"
+                ? `geometric metric · ${interactiveAudit.labelAggregation} label aggregation`
+                : `${interactiveAudit.labelAggregation} aggregation`,
             interactiveAudit.minCrownQuality !== null
               ? `crown floor ≥ ${interactiveAudit.minCrownQuality.toFixed(2)}`
               : null,

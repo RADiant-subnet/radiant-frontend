@@ -100,6 +100,7 @@ export type CampaignManifest = {
   scoring_rule: {
     name?: string;
     metric: "auroc" | "fbeta" | "auroc_fbeta" | string;
+    metric_aggregation?: "arithmetic" | "geometric" | string;
     label_aggregation?: "arithmetic" | "geometric" | string;
     healthy_negative_weight?: number;
     weights: {
@@ -198,6 +199,7 @@ export type LeaderHistoryResponse = {
 
 export type QualityBreakdown = {
   metric: "auroc_fbeta";
+  metric_aggregation?: "arithmetic" | "geometric" | string;
   label_aggregation?: string;
   healthy_negative_weight?: number;
   auroc: {
