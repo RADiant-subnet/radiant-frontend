@@ -1662,4 +1662,80 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(legacyRes.labelAggregation).toBe("arithmetic");
     expect(legacyRes.recomputedQuality).toBeCloseTo(0.6, 6);
   });
+
+  it("parses min_overtake_pauroc_gain on campaign scoring_rule and round evidence (PR #71)", () => {
+    const campWithGate = parseCampaign({
+      id: "testnet-cxr-002",
+      status: "open",
+      manifest: {
+        campaign_id: "testnet-cxr-002",
+        labels: ["tuberculosis", "silicosis", "pneumonia", "fibrosis"],
+        scoring_rule: {
+          name: "weighted_quality_speed_cost_v2",
+          metric: "auroc_fbeta",
+          overtake_epsilon: 0.05,
+          min_overtake_pauroc_gain: 0.01,
+          min_crown_quality: 0.4,
+          weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        },
+      },
+    });
+    expect(campWithGate.manifest.scoring_rule.overtake_epsilon).toBe(0.05);
+    expect(campWithGate.manifest.scoring_rule.min_overtake_pauroc_gain).toBe(
+      0.01
+    );
+
+    const evidenceWithGate = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 108,
+      campaign_id: "testnet-cxr-002",
+      round_ordinal: 2,
+      status: "completed",
+      seed_block: 9600,
+      manifest_hash: "sha256:abc",
+      labels: ["tuberculosis"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.05,
+      min_overtake_pauroc_gain: 0.01,
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc_fbeta",
+        overtake_epsilon: 0.05,
+        min_overtake_pauroc_gain: 0.01,
+        min_crown_quality: 0.4,
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+      },
+      items: [],
+      entries: [],
+    });
+    expect(evidenceWithGate.overtake_epsilon).toBe(0.05);
+    expect(evidenceWithGate.min_overtake_pauroc_gain).toBe(0.01);
+    expect(evidenceWithGate.scoring_rule.min_overtake_pauroc_gain).toBe(0.01);
+
+    const legacyEvidence = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 10,
+      campaign_id: "testnet-cxr-001",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 8550000,
+      manifest_hash: "sha256:def",
+      labels: ["tuberculosis"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.01,
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc_fbeta",
+        overtake_epsilon: 0.01,
+        min_crown_quality: 0.25,
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+      },
+      items: [],
+      entries: [],
+    });
+    expect(legacyEvidence.min_overtake_pauroc_gain).toBeUndefined();
+    expect(
+      legacyEvidence.scoring_rule.min_overtake_pauroc_gain
+    ).toBeUndefined();
+  });
 });

@@ -191,6 +191,7 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
 
   const healthyNegWeight = asNullableNumber(obj.healthy_negative_weight);
   const topMaxFpr = asNullableNumber(obj.max_fpr);
+  const minOvertakePaurocGain = asNullableNumber(obj.min_overtake_pauroc_gain);
 
   return {
     name: asNullableString(obj.name) ?? undefined,
@@ -206,6 +207,9 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
       cost: asNumber(weights.cost, 0.15),
     },
     overtake_epsilon: asNumber(obj.overtake_epsilon, 0.01),
+    ...(minOvertakePaurocGain !== null
+      ? { min_overtake_pauroc_gain: minOvertakePaurocGain }
+      : {}),
     min_crown_quality: asNullableNumber(obj.min_crown_quality) ?? undefined,
     label_weights: labelWeights,
     ...(topMaxFpr !== null ? { max_fpr: topMaxFpr } : {}),
@@ -646,6 +650,8 @@ export function parseRoundEvidence(raw: unknown): RoundEvidence {
     };
   });
 
+  const minOvertakePaurocGain = asNullableNumber(obj.min_overtake_pauroc_gain);
+
   return {
     evidence_version: asNumber(obj.evidence_version, 1),
     round_id: asNumber(obj.round_id),
@@ -657,6 +663,9 @@ export function parseRoundEvidence(raw: unknown): RoundEvidence {
     labels,
     prediction_decimals: asNumber(obj.prediction_decimals, 3),
     overtake_epsilon: asNumber(obj.overtake_epsilon, 0.01),
+    ...(minOvertakePaurocGain !== null
+      ? { min_overtake_pauroc_gain: minOvertakePaurocGain }
+      : {}),
     scoring_rule: parseScoringRule(obj.scoring_rule),
     leader_submission_id: asNullableNumber(obj.leader_submission_id),
     winner_submission_id: asNullableNumber(obj.winner_submission_id),
