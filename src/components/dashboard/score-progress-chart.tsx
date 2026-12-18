@@ -10,7 +10,12 @@ import {
   type KeyboardEvent,
 } from "react";
 import { formatScore } from "@/lib/api/format";
-import { formatQualityFloor } from "@/lib/api/scoring";
+import {
+  effectiveLeaderScore,
+  formatQualityFloor,
+  isScoredProgressEntry,
+  summarizeProgressPointEntries,
+} from "@/lib/api/scoring";
 import type { ScoreProgressPoint } from "@/lib/api/types";
 
 const PAD = { top: 20, right: 18, bottom: 32, left: 50 };
@@ -76,13 +81,32 @@ function useMeasuredWidth() {
   return { ref, width };
 }
 
-function statusNote(point: ScoreProgressPoint): string {
-  if (point.leader_score !== null) return "";
-  return point.status === "void"
-    ? "voided, no score"
-    : point.status === "completed"
-      ? "no leader score"
-      : `${point.status}, not scored yet`;
+function statusNote(
+  point: ScoreProgressPoint,
+  leaderScore: number | null
+): string {
+  if (leaderScore !== null) return "";
+  if (point.status === "void") return "voided, no score";
+  if (point.status === "completed") {
+    if (point.winner_submission_id !== null) {
+      const winnerEntry = point.entries.find(
+        (e) => e.submission_id === point.winner_submission_id
+      );
+      if (winnerEntry?.status === "score_drift") {
+        return "leader drifted (0.000)";
+      }
+      if (winnerEntry?.status === "failed") {
+        return "leader failed (0.000)";
+      }
+    } else if (
+      point.entries.length > 0 &&
+      point.entries.every((e) => !isScoredProgressEntry(e))
+    ) {
+      return "no scored entries";
+    }
+    return "no leader score";
+  }
+  return `${point.status}, not scored yet`;
 }
 
 export function ScoreProgressChart({
@@ -107,10 +131,12 @@ export function ScoreProgressChart({
   const plotHeight = Math.max(1, height - PAD.top - PAD.bottom);
   const plotBottom = PAD.top + plotHeight;
 
-  const scores = points.flatMap((point) => [
-    ...(point.leader_score !== null ? [point.leader_score] : []),
+  const leaderScores = points.map((point) => effectiveLeaderScore(point));
+
+  const scores = points.flatMap((point, index) => [
+    ...(leaderScores[index] !== null ? [leaderScores[index]] : []),
     ...point.entries.flatMap((entry) =>
-      entry.final_score !== null ? [entry.final_score] : []
+      isScoredProgressEntry(entry) ? [entry.final_score] : []
     ),
   ]);
   const domain = niceDomain(scores);
@@ -124,18 +150,19 @@ export function ScoreProgressChart({
     plotBottom -
     ((score - domain.min) / (domain.max - domain.min || 1)) * plotHeight;
 
-  const scored = points.flatMap((point, index) =>
-    point.leader_score !== null
+  const scored = points.flatMap((point, index) => {
+    const leaderScore = leaderScores[index];
+    return leaderScore !== null
       ? [
           {
             index,
             x: xFor(index),
-            y: yFor(point.leader_score),
+            y: yFor(leaderScore),
             overtaken: point.overtaken,
           },
         ]
-      : []
-  );
+      : [];
+  });
 
   const areaPath =
     scored.length >= 2
@@ -185,7 +212,7 @@ export function ScoreProgressChart({
   };
 
   const best = scored.length
-    ? Math.max(...scored.map(({ index }) => points[index].leader_score ?? 0))
+    ? Math.max(...scored.map(({ index }) => leaderScores[index] ?? 0))
     : null;
   const summary =
     scored.length === 0
@@ -315,8 +342,8 @@ export function ScoreProgressChart({
 
             {points.map((point, index) =>
               point.entries.map((entry) =>
-                entry.final_score !== null &&
-                entry.final_score !== point.leader_score ? (
+                isScoredProgressEntry(entry) &&
+                entry.final_score !== leaderScores[index] ? (
                   <circle
                     key={`${point.round_id}-${entry.entry_id}`}
                     cx={xFor(index)}
@@ -377,11 +404,13 @@ export function ScoreProgressChart({
         {active && activeIndex !== null ? (
           <Tooltip
             point={active}
+            leaderScore={leaderScores[activeIndex]}
             x={xFor(activeIndex)}
             width={width}
             compact={compact}
             anchor={
-              yFor(active.leader_score ?? domain.min) < PAD.top + plotHeight / 2
+              yFor(leaderScores[activeIndex] ?? domain.min) <
+              PAD.top + plotHeight / 2
                 ? "bottom"
                 : "top"
             }
@@ -428,6 +457,7 @@ export function ScoreProgressChart({
 
 function Tooltip({
   point,
+  leaderScore,
   x,
   width,
   compact,
@@ -436,6 +466,7 @@ function Tooltip({
   minCrownQuality,
 }: {
   point: ScoreProgressPoint;
+  leaderScore: number | null;
   x: number;
   width: number;
   compact: boolean;
@@ -445,7 +476,20 @@ function Tooltip({
 }) {
   const boxWidth = compact ? 204 : 248;
   const left = Math.max(0, Math.min(width - boxWidth, x - boxWidth / 2));
-  const scoredEntries = point.entries.filter((e) => e.final_score !== null);
+  const {
+    scored,
+    driftCount,
+    failedCount,
+    infraFailedCount,
+    otherNonScoredCount,
+  } = summarizeProgressPointEntries(point.entries);
+  const nonScoredParts: string[] = [];
+  if (driftCount > 0) nonScoredParts.push(`${driftCount} drift`);
+  if (failedCount > 0) nonScoredParts.push(`${failedCount} failed`);
+  if (infraFailedCount > 0) nonScoredParts.push(`${infraFailedCount} infra`);
+  if (otherNonScoredCount > 0) {
+    nonScoredParts.push(`${otherNonScoredCount} pending`);
+  }
 
   return (
     <div
@@ -471,13 +515,13 @@ function Tooltip({
         </span>
       </p>
       <p className="mt-1.5 font-mono text-body-sm font-semibold text-foreground tabular-nums">
-        {point.leader_score === null ? (
+        {leaderScore === null ? (
           <span className="font-sans text-caption font-normal text-muted">
-            {statusNote(point) || "no score"}
+            {statusNote(point, leaderScore) || "no score"}
           </span>
         ) : (
           <>
-            Score {formatScore(point.leader_score)}
+            Score {formatScore(leaderScore)}
             {point.leader_quality !== null ? (
               <span className="text-accent">
                 {" "}
@@ -487,12 +531,10 @@ function Tooltip({
           </>
         )}
       </p>
-      {scoredEntries.length > 0 ? (
+      {point.entries.length > 0 ? (
         <p className="mt-1 text-label text-muted">
-          {scoredEntries.length} scored
-          {point.entries.length > scoredEntries.length
-            ? ` · ${point.entries.length - scoredEntries.length} failed`
-            : ""}
+          {scored.length} scored
+          {nonScoredParts.length > 0 ? ` · ${nonScoredParts.join(" · ")}` : ""}
           {point.overtaken ? (
             <span className="font-medium text-gold"> · crown changed</span>
           ) : point.status === "completed" &&
@@ -500,7 +542,7 @@ function Tooltip({
             <span className="font-medium text-secondary">
               {" "}
               · crown vacant
-              {minCrownQuality !== null
+              {minCrownQuality !== null && scored.length > 0
                 ? ` (Q < ${formatQualityFloor(minCrownQuality)})`
                 : ""}
             </span>

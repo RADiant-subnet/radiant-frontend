@@ -19,7 +19,11 @@ import {
   truncateHash,
   truncateMiddle,
 } from "@/lib/api/format";
-import { formatQualityFloor, minCrownQualityFor } from "@/lib/api/scoring";
+import {
+  effectiveLeaderScore,
+  formatQualityFloor,
+  minCrownQualityFor,
+} from "@/lib/api/scoring";
 import {
   blockExplorerHref,
   minerExplorerHref,
@@ -71,11 +75,12 @@ export function CampaignLeaders({
   const points = [...series.points].sort(
     (a, b) => a.round_ordinal - b.round_ordinal
   );
-  const scoredPoints = points.filter((p) => p.leader_score !== null);
+  const scoredPoints = points.filter((p) => effectiveLeaderScore(p) !== null);
   const best = scoredPoints.length
-    ? Math.max(...scoredPoints.map((p) => p.leader_score ?? 0))
+    ? Math.max(...scoredPoints.map((p) => effectiveLeaderScore(p) ?? 0))
     : null;
-  const bestRound = scoredPoints.find((p) => p.leader_score === best) ?? null;
+  const bestRound =
+    scoredPoints.find((p) => effectiveLeaderScore(p) === best) ?? null;
   const latest = scoredPoints.at(-1) ?? null;
   const minCrownQ = minCrownQualityFor(campaign.manifest.scoring_rule);
   const floorStr = minCrownQ !== null ? formatQualityFloor(minCrownQ) : null;
