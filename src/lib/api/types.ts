@@ -109,6 +109,7 @@ export type CampaignManifest = {
       cost: number;
     };
     overtake_epsilon: number;
+    min_overtake_pauroc_gain?: number;
     min_crown_quality?: number;
     label_weights?: Record<string, number>;
     max_fpr?: number;
@@ -344,6 +345,7 @@ export type RoundEvidence = {
   labels: string[];
   prediction_decimals: number;
   overtake_epsilon: number;
+  min_overtake_pauroc_gain?: number;
   scoring_rule: CampaignManifest["scoring_rule"];
   leader_submission_id: number | null;
   winner_submission_id: number | null;

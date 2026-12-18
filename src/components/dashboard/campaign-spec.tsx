@@ -116,6 +116,14 @@ export function CampaignMetadata({
           <Row label="Quality metric">
             <span className="text-secondary">
               {rule.metric} (overtake ε = {rule.overtake_epsilon}
+              {rule.min_overtake_pauroc_gain !== undefined &&
+              rule.min_overtake_pauroc_gain > 0
+                ? ` · Δ${
+                    (rule.auroc?.max_fpr ?? rule.max_fpr ?? 1) < 1
+                      ? "pAUROC"
+                      : "AUROC"
+                  } ≥ +${rule.min_overtake_pauroc_gain}`
+                : ""}
               {minCrownQ !== null
                 ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`
                 : ""}
