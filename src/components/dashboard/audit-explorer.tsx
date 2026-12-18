@@ -10,8 +10,10 @@ import {
   Target,
 } from "lucide-react";
 import { Panel, StatStrip, StatTile } from "@/components/dashboard/panel";
+import { EntryStatusChip } from "@/components/dashboard/status-chip";
 import { auditRoundEntry } from "@/lib/api/audit-math";
 import { formatPercent, formatScore, truncateMiddle } from "@/lib/api/format";
+import { describeNonScoredAuditEntry } from "@/lib/api/scoring";
 import type { RoundEvidence } from "@/lib/api/types";
 
 function formatAurocLabel(maxFpr: number): string {
@@ -38,14 +40,20 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
     evidence.entries[0] ??
     null;
 
+  const nonScoredNotice = entry ? describeNonScoredAuditEntry(entry) : null;
+  const isEntryScored = entry !== null && nonScoredNotice === null;
+
   const verifiedAtRule = useMemo(
-    () => (entry ? auditRoundEntry(evidence, entry) : null),
-    [evidence, entry]
+    () => (entry && isEntryScored ? auditRoundEntry(evidence, entry) : null),
+    [evidence, entry, isEntryScored]
   );
 
   const interactiveAudit = useMemo(
-    () => (entry ? auditRoundEntry(evidence, entry, threshold) : null),
-    [evidence, entry, threshold]
+    () =>
+      entry && isEntryScored
+        ? auditRoundEntry(evidence, entry, threshold)
+        : null,
+    [evidence, entry, isEntryScored, threshold]
   );
 
   const labelResult =
@@ -141,129 +149,198 @@ export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
               <option key={ent.entry_id} value={ent.entry_id}>
                 #{ent.submission_id} ({ent.role}) ·{" "}
                 {truncateMiddle(ent.hotkey, 8, 4)} ·{" "}
-                {ent.final_score !== null
+                {ent.status === "scored" && ent.final_score !== null
                   ? formatScore(ent.final_score)
-                  : ent.status}
+                  : ent.status === "score_drift"
+                    ? "score drift (0.000)"
+                    : ent.final_score !== null
+                      ? `${ent.status.replaceAll("_", " ")} (${formatScore(ent.final_score)})`
+                      : ent.status.replaceAll("_", " ")}
               </option>
             ))}
           </select>
         </label>
 
-        <label className="flex items-center gap-2 text-caption font-medium text-muted">
-          Pathology
-          <select
-            value={selectedLabel}
-            onChange={(e) => setSelectedLabel(e.target.value)}
-            className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body-sm text-foreground capitalize outline-none focus:border-accent"
-          >
-            {evidence.labels.map((lbl) => (
-              <option key={lbl} value={lbl}>
-                {lbl}
-              </option>
-            ))}
-          </select>
-        </label>
+        {isEntryScored ? (
+          <>
+            <label className="flex items-center gap-2 text-caption font-medium text-muted">
+              Pathology
+              <select
+                value={selectedLabel}
+                onChange={(e) => setSelectedLabel(e.target.value)}
+                className="rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body-sm text-foreground capitalize outline-none focus:border-accent"
+              >
+                {evidence.labels.map((lbl) => (
+                  <option key={lbl} value={lbl}>
+                    {lbl}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <label className="ml-auto flex flex-wrap items-center gap-3 text-caption font-medium text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <Sliders className="size-3.5 text-accent" aria-hidden />
-            Threshold:
-          </span>
-          <span className="rounded-md bg-accent-dim px-2 py-0.5 font-mono text-body-sm font-semibold text-accent tabular-nums">
-            {threshold.toFixed(2)}
-          </span>
-          <input
-            type="range"
-            min={0.05}
-            max={0.95}
-            step={0.05}
-            value={threshold}
-            onChange={(e) => setThreshold(Number(e.target.value))}
-            className="w-28 accent-accent"
-          />
-          {threshold !== defaultThreshold ? (
-            <button
-              type="button"
-              onClick={() => setThreshold(defaultThreshold)}
-              className="rounded-lg border border-border bg-surface px-2.5 py-1 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
-            >
-              Reset ({defaultThreshold})
-            </button>
-          ) : null}
-        </label>
+            <label className="ml-auto flex flex-wrap items-center gap-3 text-caption font-medium text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <Sliders className="size-3.5 text-accent" aria-hidden />
+                Threshold:
+              </span>
+              <span className="rounded-md bg-accent-dim px-2 py-0.5 font-mono text-body-sm font-semibold text-accent tabular-nums">
+                {threshold.toFixed(2)}
+              </span>
+              <input
+                type="range"
+                min={0.05}
+                max={0.95}
+                step={0.05}
+                value={threshold}
+                onChange={(e) => setThreshold(Number(e.target.value))}
+                className="w-28 accent-accent"
+              />
+              {threshold !== defaultThreshold ? (
+                <button
+                  type="button"
+                  onClick={() => setThreshold(defaultThreshold)}
+                  className="rounded-lg border border-border bg-surface px-2.5 py-1 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
+                >
+                  Reset ({defaultThreshold})
+                </button>
+              ) : null}
+            </label>
+          </>
+        ) : entry ? (
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <EntryStatusChip status={entry.status} />
+            {scoredEntries.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedEntryId(scoredEntries[0].entry_id)}
+                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-caption font-medium text-secondary transition-colors hover:border-border-strong hover:text-foreground"
+              >
+                Inspect top scored entry (#{scoredEntries[0].submission_id})
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <StatStrip
-        label="In-browser verification"
-        className="grid-cols-2 lg:grid-cols-4"
-      >
-        <StatTile
-          icon={ShieldCheck}
-          tone="accent"
-          label="Client Recomputed Q"
-          value={
-            <span className="tabular-nums">
-              {verifiedAtRule?.recomputedQuality !== null &&
-              verifiedAtRule?.recomputedQuality !== undefined
-                ? formatScore(verifiedAtRule.recomputedQuality)
-                : "—"}
-            </span>
+      {entry && nonScoredNotice ? (
+        <Panel
+          icon={AlertTriangle}
+          tone={
+            nonScoredNotice.tone === "danger"
+              ? "rust"
+              : nonScoredNotice.tone === "warn"
+                ? "gold"
+                : "neutral"
           }
-          hint={qualityHintParts.join(" · ")}
-        />
-        <StatTile
-          icon={CheckCircle2}
-          tone={verifiedMatch ? "emerald" : "neutral"}
-          label="Audit Match"
-          value={
-            verifiedMatch ? (
-              <span className="text-emerald">Verified</span>
-            ) : (
-              <span className="text-secondary">
-                {verifiedAtRule?.qualityDelta !== null &&
-                verifiedAtRule?.qualityDelta !== undefined
-                  ? `Δ ${
-                      verifiedAtRule.qualityDelta < 1e-4
-                        ? verifiedAtRule.qualityDelta.toExponential(2)
-                        : verifiedAtRule.qualityDelta.toFixed(6)
-                    }`
-                  : "N/A"}
+          title={nonScoredNotice.title}
+          meta={`Submission #${entry.submission_id} · ${entry.role}`}
+          bodyClassName="space-y-4 p-5"
+        >
+          <p className="text-body-sm leading-relaxed text-secondary">
+            {nonScoredNotice.description}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-surface-subtle/60 px-4 py-3">
+              <p className="text-label font-semibold tracking-label text-muted uppercase">
+                Status
+              </p>
+              <div className="mt-1.5">
+                <EntryStatusChip status={entry.status} />
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-surface-subtle/60 px-4 py-3">
+              <p className="text-label font-semibold tracking-label text-muted uppercase">
+                Final Score
+              </p>
+              <p className="mt-1.5 font-mono text-body font-semibold text-foreground tabular-nums">
+                {entry.final_score !== null
+                  ? formatScore(entry.final_score)
+                  : "—"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-surface-subtle/60 px-4 py-3">
+              <p className="text-label font-semibold tracking-label text-muted uppercase">
+                Reason Code
+              </p>
+              <p className="mt-1.5 font-mono text-body-sm text-secondary">
+                {entry.reason_code ?? "—"}
+              </p>
+            </div>
+          </div>
+        </Panel>
+      ) : (
+        <StatStrip
+          label="In-browser verification"
+          className="grid-cols-2 lg:grid-cols-4"
+        >
+          <StatTile
+            icon={ShieldCheck}
+            tone="accent"
+            label="Client Recomputed Q"
+            value={
+              <span className="tabular-nums">
+                {verifiedAtRule?.recomputedQuality !== null &&
+                verifiedAtRule?.recomputedQuality !== undefined
+                  ? formatScore(verifiedAtRule.recomputedQuality)
+                  : "—"}
               </span>
-            )
-          }
-          hint={
-            verifiedAtRule && verifiedAtRule.healthyStudyCount > 0
-              ? `${evidence.items.length} studies (${verifiedAtRule.healthyStudyCount} healthy) · ${evidence.prediction_decimals} decimals`
-              : `${evidence.items.length} opaque studies · ${evidence.prediction_decimals} decimals`
-          }
-        />
-        <StatTile
-          icon={Target}
-          tone="gold"
-          label={`${selectedLabel || "Label"} ${aurocMetricName}`}
-          value={
-            <span className="tabular-nums">
-              {labelResult?.auroc !== null && labelResult?.auroc !== undefined
-                ? formatScore(labelResult.auroc)
-                : "—"}
-            </span>
-          }
-          hint={negativesHint}
-        />
-        <StatTile
-          icon={Sliders}
-          tone="neutral"
-          label={`F${beta}-Beta @ ${threshold.toFixed(2)}`}
-          value={
-            <span className="tabular-nums">
-              {labelResult ? formatScore(labelResult.fbeta) : "—"}
-            </span>
-          }
-          hint={
-            fbetaHintParts.length > 0 ? fbetaHintParts.join(" · ") : undefined
-          }
-        />
-      </StatStrip>
+            }
+            hint={qualityHintParts.join(" · ")}
+          />
+          <StatTile
+            icon={CheckCircle2}
+            tone={verifiedMatch ? "emerald" : "neutral"}
+            label="Audit Match"
+            value={
+              verifiedMatch ? (
+                <span className="text-emerald">Verified</span>
+              ) : (
+                <span className="text-secondary">
+                  {verifiedAtRule?.qualityDelta !== null &&
+                  verifiedAtRule?.qualityDelta !== undefined
+                    ? `Δ ${
+                        verifiedAtRule.qualityDelta < 1e-4
+                          ? verifiedAtRule.qualityDelta.toExponential(2)
+                          : verifiedAtRule.qualityDelta.toFixed(6)
+                      }`
+                    : "N/A"}
+                </span>
+              )
+            }
+            hint={
+              verifiedAtRule && verifiedAtRule.healthyStudyCount > 0
+                ? `${evidence.items.length} studies (${verifiedAtRule.healthyStudyCount} healthy) · ${evidence.prediction_decimals} decimals`
+                : `${evidence.items.length} opaque studies · ${evidence.prediction_decimals} decimals`
+            }
+          />
+          <StatTile
+            icon={Target}
+            tone="gold"
+            label={`${selectedLabel || "Label"} ${aurocMetricName}`}
+            value={
+              <span className="tabular-nums">
+                {labelResult?.auroc !== null && labelResult?.auroc !== undefined
+                  ? formatScore(labelResult.auroc)
+                  : "—"}
+              </span>
+            }
+            hint={negativesHint}
+          />
+          <StatTile
+            icon={Sliders}
+            tone="neutral"
+            label={`F${beta}-Beta @ ${threshold.toFixed(2)}`}
+            value={
+              <span className="tabular-nums">
+                {labelResult ? formatScore(labelResult.fbeta) : "—"}
+              </span>
+            }
+            hint={
+              fbetaHintParts.length > 0 ? fbetaHintParts.join(" · ") : undefined
+            }
+          />
+        </StatStrip>
+      )}
 
       {labelResult ? (
         <div className="grid gap-6 lg:grid-cols-2 lg:items-start">

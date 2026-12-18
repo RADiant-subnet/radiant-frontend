@@ -176,7 +176,8 @@ export function RoundStats({
         ? elapsedBetween(round.started_at, now)
         : null;
   const topScore =
-    round.entries.find((e) => e.final_score !== null)?.final_score ?? null;
+    round.entries.find((e) => e.status === "scored" && e.final_score !== null)
+      ?.final_score ?? null;
   const outcome = describeRoundOutcome(round, minCrownQuality);
 
   return (

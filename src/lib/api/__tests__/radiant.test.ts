@@ -41,9 +41,12 @@ import {
   roundAuditHref,
 } from "@/lib/routes";
 import {
+  describeNonScoredAuditEntry,
   describeRoundOutcome,
   isQualityGatedScoringRule,
+  isScoredProgressEntry,
   minCrownQualityFor,
+  summarizeProgressPointEntries,
 } from "@/lib/api/scoring";
 import { buildSubmissionsView } from "@/lib/api/submissions-view";
 import { isActiveCampaignStatus, isLiveCampaignPage } from "@/lib/api/types";
@@ -1737,5 +1740,100 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(
       legacyEvidence.scoring_rule.min_overtake_pauroc_gain
     ).toBeUndefined();
+  });
+
+  it("filters non-scored score_drift/failed entries out of ScoreProgressChart helpers", () => {
+    const entries = [
+      {
+        entry_id: 1,
+        submission_id: 10,
+        hotkey: "5A",
+        role: "leader" as const,
+        status: "scored" as const,
+        final_score: 0.72,
+        quality_score: 0.68,
+      },
+      {
+        entry_id: 2,
+        submission_id: 11,
+        hotkey: "5B",
+        role: "challenger" as const,
+        status: "score_drift" as const,
+        final_score: 0.0,
+        quality_score: 0.0,
+      },
+      {
+        entry_id: 3,
+        submission_id: 12,
+        hotkey: "5C",
+        role: "challenger" as const,
+        status: "failed" as const,
+        final_score: 0.0,
+        quality_score: 0.0,
+      },
+      {
+        entry_id: 4,
+        submission_id: 13,
+        hotkey: "5D",
+        role: "challenger" as const,
+        status: "infra_failed" as const,
+        final_score: null,
+        quality_score: null,
+      },
+      {
+        entry_id: 5,
+        submission_id: 14,
+        hotkey: "5E",
+        role: "challenger" as const,
+        status: "scored" as const,
+        final_score: 0.0,
+        quality_score: 0.0,
+      },
+    ];
+
+    expect(
+      entries.filter(isScoredProgressEntry).map((e) => e.entry_id)
+    ).toEqual([1, 5]);
+    const summary = summarizeProgressPointEntries(entries);
+    expect(summary.scored.map((e) => e.entry_id)).toEqual([1, 5]);
+    expect(summary.driftCount).toBe(1);
+    expect(summary.failedCount).toBe(1);
+    expect(summary.infraFailedCount).toBe(1);
+    expect(summary.otherNonScoredCount).toBe(0);
+  });
+
+  it("describes non-scored audit entries instead of plotting inverted ROC curves", () => {
+    expect(
+      describeNonScoredAuditEntry({ status: "scored", reason_code: null })
+    ).toBeNull();
+
+    const drift = describeNonScoredAuditEntry({
+      status: "score_drift",
+      reason_code: "SCORE_DRIFT",
+    });
+    expect(drift).not.toBeNull();
+    expect(drift?.tone).toBe("danger");
+    expect(drift?.title).toContain("SCORE_DRIFT");
+    expect(drift?.description).toContain("3 independently shuffled");
+
+    const failed = describeNonScoredAuditEntry({
+      status: "failed",
+      reason_code: "EVAL_TIMEOUT",
+    });
+    expect(failed?.tone).toBe("danger");
+    expect(failed?.title).toContain("EVAL_TIMEOUT");
+
+    const infra = describeNonScoredAuditEntry({
+      status: "infra_failed",
+      reason_code: "SANDBOX_INFRA_ERROR",
+    });
+    expect(infra?.tone).toBe("warn");
+    expect(infra?.title).toContain("SANDBOX_INFRA_ERROR");
+
+    const running = describeNonScoredAuditEntry({
+      status: "running",
+      reason_code: null,
+    });
+    expect(running?.tone).toBe("neutral");
   });
 });
