@@ -15,10 +15,12 @@ Public dashboard for the **RADiant** Bittensor chest X-ray classification subnet
 | `/dashboard/campaigns/[id]/submissions/[sha256]`               | `GET /v1/campaigns/:id/submissions/:sha256`, `GET /v1/submissions/:sha256/logs`, `GET /v1/campaigns/:id/submissions/:sha256/solution` | Gate-by-gate pipeline timeline (g0–g9 + rounds), live Build/Qualification log tabs, intake rejections, reveal countdown, verified ZIP download, HF weights link, and `radiant-sdk prepare --from` command |
 | `/dashboard/emissions`                                         | `GET /v1/weights`, `GET /v1/campaigns`                                                                                                | Latest owner weight vector, burn UID share vs active campaign leader UIDs, linear decay progress, and on-chain `tx_hash`                                                                                  |
 
-### Server-Only BFF Proxy Routes
+### Server-Only BFF Proxy & Agent Routes
 
 The browser never talks directly to `RADIANT_API_URL` (avoiding CORS exposure and keeping upstream credentials/topology server-side):
 
+- `GET /llms.txt` — Machine-readable agent index listing active campaigns, direct validator API endpoints, and dashboard-to-API mappings.
+- `GET /api/campaigns/[id]/rounds/[ordinal]/audit` — Server-computed Audit Explorer breakdown (JSON default or `?format=markdown` / `Accept: text/markdown`) with optional `entry`, `label`, `threshold`, and `include_roc=1` query params so AI agents can inspect full per-label pAUROC/F-beta, confusion matrices, negative stratification, and head-collapse diagnostics without a browser.
 - `GET /api/submissions/[sha256]/logs` — proxies `GET /v1/submissions/{sha256}/logs` for live Build & Qualification log polling.
 - `GET /api/campaigns/[id]/submissions/[sha256]/solution` — proxies reveal status JSON, or streams the `.env`-stripped verified code archive when `?raw=1` is passed.
 

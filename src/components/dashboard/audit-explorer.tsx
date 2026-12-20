@@ -18,20 +18,51 @@ function formatAurocLabel(maxFpr: number): string {
   return maxFpr < 1 ? `pAUROC(${maxFpr.toFixed(2)})` : "AUROC";
 }
 
-export function AuditExplorer({ evidence }: { evidence: RoundEvidence }) {
+export function AuditExplorer({
+  evidence,
+  initialEntryId,
+  initialLabel,
+  initialThreshold,
+}: {
+  evidence: RoundEvidence;
+  initialEntryId?: number;
+  initialLabel?: string;
+  initialThreshold?: number;
+}) {
   const scoredEntries = useMemo(
     () => evidence.entries.filter((e) => e.status === "scored"),
     [evidence.entries]
   );
 
-  const [selectedEntryId, setSelectedEntryId] = useState<number>(
-    scoredEntries[0]?.entry_id ?? evidence.entries[0]?.entry_id ?? 0
-  );
-  const [selectedLabel, setSelectedLabel] = useState<string>(
-    evidence.eligible_labels[0] ?? evidence.labels[0] ?? ""
-  );
+  const matchedInitialEntry =
+    initialEntryId !== undefined &&
+    evidence.entries.some((e) => e.entry_id === initialEntryId)
+      ? initialEntryId
+      : (scoredEntries[0]?.entry_id ?? evidence.entries[0]?.entry_id ?? 0);
+
+  const matchedInitialLabel =
+    initialLabel !== undefined
+      ? (evidence.labels.find(
+          (l) => l.toLowerCase() === initialLabel.toLowerCase()
+        ) ??
+        evidence.eligible_labels[0] ??
+        evidence.labels[0] ??
+        "")
+      : (evidence.eligible_labels[0] ?? evidence.labels[0] ?? "");
+
+  const [selectedEntryId, setSelectedEntryId] =
+    useState<number>(matchedInitialEntry);
+  const [selectedLabel, setSelectedLabel] =
+    useState<string>(matchedInitialLabel);
   const defaultThreshold = evidence.scoring_rule.fbeta?.threshold ?? 0.5;
-  const [threshold, setThreshold] = useState<number>(defaultThreshold);
+  const [threshold, setThreshold] = useState<number>(
+    initialThreshold !== undefined &&
+      Number.isFinite(initialThreshold) &&
+      initialThreshold >= 0 &&
+      initialThreshold <= 1
+      ? initialThreshold
+      : defaultThreshold
+  );
 
   const entry =
     evidence.entries.find((e) => e.entry_id === selectedEntryId) ??

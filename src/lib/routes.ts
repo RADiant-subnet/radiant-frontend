@@ -134,8 +134,50 @@ export function roundHref(campaignId: string, ordinal: number): string {
   return `/dashboard/campaigns/${encodeURIComponent(campaignId)}/rounds/${ordinal}`;
 }
 
-export function roundAuditHref(campaignId: string, ordinal: number): string {
-  return `${roundHref(campaignId, ordinal)}/audit`;
+export function roundAuditHref(
+  campaignId: string,
+  ordinal: number,
+  query?: { entry?: number; label?: string; threshold?: number }
+): string {
+  const base = `${roundHref(campaignId, ordinal)}/audit`;
+  if (!query) return base;
+  const params = new URLSearchParams();
+  if (query.entry !== undefined) params.set("entry", String(query.entry));
+  if (query.label) params.set("label", query.label);
+  if (query.threshold !== undefined) {
+    params.set("threshold", String(query.threshold));
+  }
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+export function roundAuditApiHref(
+  campaignId: string,
+  ordinal: number,
+  query?: {
+    entry?: number;
+    label?: string;
+    threshold?: number;
+    format?: "json" | "markdown";
+    includeRoc?: boolean;
+  }
+): string {
+  const base = `/api/campaigns/${encodeURIComponent(campaignId)}/rounds/${ordinal}/audit`;
+  if (!query) return base;
+  const params = new URLSearchParams();
+  if (query.entry !== undefined) params.set("entry", String(query.entry));
+  if (query.label) params.set("label", query.label);
+  if (query.threshold !== undefined) {
+    params.set("threshold", String(query.threshold));
+  }
+  if (query.format && query.format !== "json") {
+    params.set("format", query.format);
+  }
+  if (query.includeRoc) {
+    params.set("include_roc", "1");
+  }
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
 }
 
 export function roundEntryReportHref(
