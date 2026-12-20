@@ -116,7 +116,7 @@ async function ReportSections({
             </Link>
             {report.round_status === "completed" ? (
               <Link
-                href={roundAuditHref(campaignId, ordinal)}
+                href={roundAuditHref(campaignId, ordinal, { entry: entryId })}
                 className="inline-flex items-center gap-1 rounded-xl border border-accent/40 bg-accent-dim px-3.5 py-2 text-body-sm font-semibold text-accent transition-colors hover:border-accent hover:text-foreground"
               >
                 Audit Evidence

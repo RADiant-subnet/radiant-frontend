@@ -16,11 +16,24 @@ export function getApiBaseUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
+export const DEFAULT_SITE_URL = "https://www.joinradiant.app";
+
 /**
- * Public API URL displayed in copyable `radiant-sdk prepare --from` snippets.
+ * Public API URL displayed in copyable `radiant-sdk prepare --from` snippets
+ * and `/llms.txt`.
  */
 export function getPublicApiDisplayUrl(): string {
   const raw = process.env.RADIANT_PUBLIC_API_URL?.trim();
   if (raw) return raw.replace(/\/+$/, "");
   return getApiBaseUrl();
+}
+
+/**
+ * Canonical public site URL for metadata, `robots.txt`, and `/llms.txt`.
+ */
+export function getSiteBaseUrl(fallbackOrigin?: string): string {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (raw) return raw.replace(/\/+$/, "");
+  if (fallbackOrigin) return fallbackOrigin.replace(/\/+$/, "");
+  return DEFAULT_SITE_URL;
 }

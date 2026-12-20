@@ -37,9 +37,20 @@ export default async function DashboardLayout({
             <span className="text-border-strong">·</span>
             <span>© {new Date().getFullYear()}</span>
           </div>
-          <p className="text-caption text-muted">
-            Verifiable clinical chest X-ray classification on Bittensor
-          </p>
+          <div className="flex items-center gap-3 text-caption text-muted">
+            <span>
+              Verifiable clinical chest X-ray classification on Bittensor
+            </span>
+            <span className="text-border-strong" aria-hidden>
+              ·
+            </span>
+            <a
+              href="/llms.txt"
+              className="font-mono text-secondary underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
+            >
+              llms.txt
+            </a>
+          </div>
         </div>
       </footer>
     </div>
