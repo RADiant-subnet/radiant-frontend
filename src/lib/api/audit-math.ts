@@ -576,7 +576,8 @@ export function recomputeRoundCompositeScores(
   const wc = rule.weights.cost;
 
   const qualityOf = (entry: RoundEvidenceEntry): number => {
-    const q = qualitiesByEntryId?.get(entry.entry_id) ?? entry.quality_score ?? 0;
+    const q =
+      qualitiesByEntryId?.get(entry.entry_id) ?? entry.quality_score ?? 0;
     return Math.max(0, Math.min(1, Number.isFinite(q) ? q : 0));
   };
 
@@ -589,10 +590,14 @@ export function recomputeRoundCompositeScores(
 
   const posTimes = anchorPool
     .map((e) => e.sandbox_wall_s)
-    .filter((t): t is number => typeof t === "number" && Number.isFinite(t) && t > 0);
+    .filter(
+      (t): t is number => typeof t === "number" && Number.isFinite(t) && t > 0
+    );
   const posCosts = anchorPool
     .map((e) => e.cost_usd)
-    .filter((c): c is number => typeof c === "number" && Number.isFinite(c) && c > 0);
+    .filter(
+      (c): c is number => typeof c === "number" && Number.isFinite(c) && c > 0
+    );
   const minT = posTimes.length > 0 ? Math.min(...posTimes) : null;
   const minC = posCosts.length > 0 ? Math.min(...posCosts) : null;
 

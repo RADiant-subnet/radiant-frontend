@@ -130,19 +130,23 @@ export function CampaignMetadata({
               )
             </span>
           </Row>
-          {qualityGated ? (
+          {qualityGated || rule.efficiency_scaling === "log_ratio" ? (
             <Row label="Scoring rule">
               <span className="text-secondary">
-                {rule.name} (speed &amp; cost quality-gated by Q
-                {rule.metric_aggregation === "geometric" &&
+                {rule.name ?? "weighted_quality_speed_cost_v1"} (
+                {qualityGated
+                  ? "speed & cost quality-gated by Q"
+                  : "linear additive Q + S + C"}
+                {qualityGated &&
+                rule.metric_aggregation === "geometric" &&
                 rule.label_aggregation === "geometric"
                   ? " · geometric metric & label mean"
-                  : rule.metric_aggregation === "geometric"
+                  : qualityGated && rule.metric_aggregation === "geometric"
                     ? " · geometric metric mean"
-                    : rule.label_aggregation === "geometric"
+                    : qualityGated && rule.label_aggregation === "geometric"
                       ? " · geometric label mean"
                       : ""}
-                {rule.healthy_negative_weight !== undefined
+                {qualityGated && rule.healthy_negative_weight !== undefined
                   ? ` · ${Math.round(rule.healthy_negative_weight * 100)}/${Math.round((1 - rule.healthy_negative_weight) * 100)} neg weighting`
                   : ""}
                 {rule.efficiency_scaling === "log_ratio"

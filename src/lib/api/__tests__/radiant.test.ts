@@ -1977,7 +1977,11 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
       },
       items: [
         { opaque_item_id: "i1", item_index: 0, labels: { tuberculosis: true } },
-        { opaque_item_id: "i2", item_index: 1, labels: { tuberculosis: false } },
+        {
+          opaque_item_id: "i2",
+          item_index: 1,
+          labels: { tuberculosis: false },
+        },
       ],
       entries: [
         {

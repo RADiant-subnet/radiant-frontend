@@ -442,9 +442,7 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
     sr.name ?? sr.metric,
     `metric=${sr.metric_aggregation}`,
     `label=${sr.label_aggregation}`,
-    ...(sr.efficiency_scaling === "log_ratio"
-      ? ["efficiency=log_ratio"]
-      : []),
+    ...(sr.efficiency_scaling === "log_ratio" ? ["efficiency=log_ratio"] : []),
     `${aucHeader}`,
     `F${betaStr} @ ${sr.evaluated_threshold.toFixed(2)}${customThreshold ? ` (rule: ${sr.rule_threshold.toFixed(2)})` : ""}`,
   ];
