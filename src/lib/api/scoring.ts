@@ -1,7 +1,11 @@
 import type {
   CampaignManifest,
+  EntryStatus,
   RoundDetail,
   RoundSummary,
+  ScoreProgressEntry,
+  ScoreProgressPoint,
+  StateTone,
 } from "@/lib/api/types";
 
 export type RoundOutcomeKind =
@@ -144,5 +148,178 @@ export function describeRoundOutcome(
     hint: "Incumbent kept crown",
     belowQualityFloor: false,
     crashedIncumbentHeld: false,
+  };
+}
+
+export type ScoredProgressEntry = ScoreProgressEntry & {
+  status: "scored";
+  final_score: number;
+};
+
+/**
+ * True only when a progress-chart entry actually completed scoring with a finite score.
+ * Excludes `score_drift` and `failed` entries whose persisted `final_score` is `0.0`.
+ */
+export function isScoredProgressEntry(
+  entry: ScoreProgressEntry
+): entry is ScoredProgressEntry {
+  return (
+    entry.status === "scored" &&
+    entry.final_score !== null &&
+    Number.isFinite(entry.final_score)
+  );
+}
+
+/**
+ * Select the highest-scoring entry whose status is `"scored"` with a finite `final_score`,
+ * without relying on upstream array sort order.
+ */
+export function pickTopScoredEntry<
+  T extends { status: EntryStatus; final_score: number | null },
+>(entries: readonly T[]): T | null {
+  let best: T | null = null;
+  let bestScore = -Infinity;
+  for (const entry of entries) {
+    if (
+      entry.status === "scored" &&
+      entry.final_score !== null &&
+      Number.isFinite(entry.final_score) &&
+      entry.final_score > bestScore
+    ) {
+      best = entry;
+      bestScore = entry.final_score;
+    }
+  }
+  return best;
+}
+
+/**
+ * Return the chartable leader score for a progress point, suppressing persisted
+ * `0.0` scores when the retained winner (or every entry in a vacant round) was
+ * non-scored (`failed`, `score_drift`, `infra_failed`).
+ */
+export function effectiveLeaderScore(
+  point: Pick<
+    ScoreProgressPoint,
+    "leader_score" | "winner_submission_id" | "entries"
+  >
+): number | null {
+  if (point.leader_score === null || !Number.isFinite(point.leader_score)) {
+    return null;
+  }
+  if (point.entries.length > 0) {
+    if (point.winner_submission_id !== null) {
+      const winnerEntry = point.entries.find(
+        (e) => e.submission_id === point.winner_submission_id
+      );
+      if (winnerEntry && !isScoredProgressEntry(winnerEntry)) {
+        return null;
+      }
+    } else if (point.entries.every((e) => !isScoredProgressEntry(e))) {
+      return null;
+    }
+  }
+  return point.leader_score;
+}
+
+export type ProgressPointEntrySummary = {
+  scored: ScoredProgressEntry[];
+  driftCount: number;
+  failedCount: number;
+  infraFailedCount: number;
+  otherNonScoredCount: number;
+};
+
+/**
+ * Partition a round's progress-chart entries into scored vs non-scored buckets
+ * so tooltips never count `score_drift` or `failed` (0.0) entries as scored.
+ */
+export function summarizeProgressPointEntries(
+  entries: readonly ScoreProgressEntry[]
+): ProgressPointEntrySummary {
+  const scored: ScoredProgressEntry[] = [];
+  let driftCount = 0;
+  let failedCount = 0;
+  let infraFailedCount = 0;
+  let otherNonScoredCount = 0;
+
+  for (const entry of entries) {
+    if (isScoredProgressEntry(entry)) {
+      scored.push(entry);
+    } else if (entry.status === "score_drift") {
+      driftCount += 1;
+    } else if (entry.status === "failed") {
+      failedCount += 1;
+    } else if (entry.status === "infra_failed") {
+      infraFailedCount += 1;
+    } else {
+      otherNonScoredCount += 1;
+    }
+  }
+
+  return {
+    scored,
+    driftCount,
+    failedCount,
+    infraFailedCount,
+    otherNonScoredCount,
+  };
+}
+
+export type NonScoredAuditNotice = {
+  tone: StateTone;
+  title: string;
+  description: string;
+};
+
+/**
+ * Return a human-readable audit status notice for non-scored evidence entries
+ * (`score_drift`, `failed`, `infra_failed`, etc.), or `null` when the entry was
+ * scored and has per-study predictions to audit.
+ */
+export function describeNonScoredAuditEntry(entry: {
+  status: EntryStatus;
+  reason_code: string | null;
+}): NonScoredAuditNotice | null {
+  if (entry.status === "scored") return null;
+
+  if (entry.status === "score_drift") {
+    return {
+      tone: "danger",
+      title: entry.reason_code
+        ? `Disqualified for score drift (${entry.reason_code})`
+        : "Disqualified for score drift (SCORE_DRIFT)",
+      description:
+        "Predictions drifted beyond the determinism tolerance across the 3 independently shuffled evaluation passes. The submission received a final score of 0.000 and no per-study predictions were published for ROC or confusion-matrix audit.",
+    };
+  }
+
+  if (entry.status === "failed") {
+    return {
+      tone: "danger",
+      title: entry.reason_code
+        ? `Evaluation failed (${entry.reason_code})`
+        : "Evaluation failed",
+      description:
+        "This submission failed during sandbox evaluation and received a final score of 0.000. No per-study predictions were published for ROC or confusion-matrix audit.",
+    };
+  }
+
+  if (entry.status === "infra_failed") {
+    return {
+      tone: "warn",
+      title: entry.reason_code
+        ? `Infrastructure failure (${entry.reason_code})`
+        : "Infrastructure failure",
+      description:
+        "This entry hit a validator or sandbox infrastructure error and was excluded from scoring. No per-study predictions are available to audit.",
+    };
+  }
+
+  return {
+    tone: "neutral",
+    title: `Entry not scored (${entry.status.replaceAll("_", " ")})`,
+    description:
+      "Per-study predictions are only available after an entry finishes scoring.",
   };
 }
