@@ -192,6 +192,25 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
   const healthyNegWeight = asNullableNumber(obj.healthy_negative_weight);
   const topMaxFpr = asNullableNumber(obj.max_fpr);
   const minOvertakePaurocGain = asNullableNumber(obj.min_overtake_pauroc_gain);
+  const anchorQualityMargin = asNullableNumber(obj.anchor_quality_margin);
+  const effOvertakeRaw = isRecord(obj.efficiency_overtake)
+    ? obj.efficiency_overtake
+    : null;
+  const effSpeedup = effOvertakeRaw
+    ? asNullableNumber(effOvertakeRaw.min_speedup_ratio)
+    : null;
+  const effCostRed = effOvertakeRaw
+    ? asNullableNumber(effOvertakeRaw.min_cost_reduction_ratio)
+    : null;
+  const efficiencyOvertake =
+    effOvertakeRaw && effSpeedup !== null && effCostRed !== null
+      ? {
+          min_speedup_ratio: effSpeedup,
+          min_cost_reduction_ratio: effCostRed,
+          max_quality_drop: asNumber(effOvertakeRaw.max_quality_drop, 0),
+          max_pauroc_drop: asNumber(effOvertakeRaw.max_pauroc_drop, 0),
+        }
+      : undefined;
   const efficiencyScaling = asNullableString(obj.efficiency_scaling);
   const pricingVersion = asNullableString(obj.pricing_version);
 
@@ -216,6 +235,10 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
     ...(minOvertakePaurocGain !== null
       ? { min_overtake_pauroc_gain: minOvertakePaurocGain }
       : {}),
+    ...(anchorQualityMargin !== null
+      ? { anchor_quality_margin: anchorQualityMargin }
+      : {}),
+    ...(efficiencyOvertake ? { efficiency_overtake: efficiencyOvertake } : {}),
     min_crown_quality: asNullableNumber(obj.min_crown_quality) ?? undefined,
     label_weights: labelWeights,
     ...(topMaxFpr !== null ? { max_fpr: topMaxFpr } : {}),

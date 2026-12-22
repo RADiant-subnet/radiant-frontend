@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getCampaigns, getInfo, getWeights } from "@/lib/api/endpoints";
 import { isNotFound, isUnavailable } from "@/lib/api/errors";
 import { formatAllowedGpus, formatPercent } from "@/lib/api/format";
+import { formatWeightPercent } from "@/lib/api/scoring";
 import { campaignHref } from "@/lib/routes";
 import {
   isActiveCampaignStatus,
@@ -193,9 +194,9 @@ function CampaignCard({
           <div className="min-w-0">
             <p className="text-label font-medium text-muted">Objective</p>
             <p className="mt-1 font-mono text-body-sm font-medium text-secondary tabular-nums">
-              Q {formatPercent(rule.weights.quality, 0)} · S{" "}
-              {formatPercent(rule.weights.speed, 0)} · C{" "}
-              {formatPercent(rule.weights.cost, 0)}
+              Q {formatWeightPercent(rule.weights.quality)} · S{" "}
+              {formatWeightPercent(rule.weights.speed)} · C{" "}
+              {formatWeightPercent(rule.weights.cost)}
             </p>
           </div>
         </div>
