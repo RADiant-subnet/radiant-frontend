@@ -515,6 +515,123 @@ export type LabelAuditResult = {
   roc: RocPoint[];
 };
 
+export type EfficiencyScaling = "linear" | "log_ratio";
+
+/**
+ * Mirror `round/score.py:_efficiency_score`: map an entry's wall time or cost
+ * relative to the round anchor into `[0, 1]`.
+ */
+export function efficiencyScore(
+  value: number,
+  anchor: number | null,
+  scaling: EfficiencyScaling = "linear"
+): number {
+  if (
+    anchor === null ||
+    !Number.isFinite(value) ||
+    !Number.isFinite(anchor) ||
+    value <= 0 ||
+    anchor <= 0
+  ) {
+    return 1.0;
+  }
+  if (scaling === "log_ratio") {
+    const ratio = value / anchor;
+    if (ratio <= 1.0) return 1.0;
+    return Math.max(0, Math.min(1, 1.0 / (1.0 + Math.log(ratio))));
+  }
+  return Math.max(0, Math.min(1, anchor / value));
+}
+
+export type RecomputedCompositeScore = {
+  entryId: number;
+  submissionId: number;
+  quality: number;
+  speed: number;
+  cost: number;
+  finalScore: number;
+};
+
+/**
+ * Mirror `round/score.py:score_round_entries` for a settled round's evidence,
+ * supporting both `v1` and quality-gated `v2` as well as `linear` and
+ * concave `log_ratio` efficiency scaling.
+ */
+export function recomputeRoundCompositeScores(
+  evidence: RoundEvidence,
+  qualitiesByEntryId?: ReadonlyMap<number, number>
+): Record<number, RecomputedCompositeScore> {
+  const rule = evidence.scoring_rule;
+  const isV2 = rule.name === "weighted_quality_speed_cost_v2";
+  const effScaling: EfficiencyScaling =
+    rule.efficiency_scaling === "log_ratio" ? "log_ratio" : "linear";
+  const minCrownQ =
+    isV2 &&
+    typeof rule.min_crown_quality === "number" &&
+    Number.isFinite(rule.min_crown_quality)
+      ? Math.max(0, rule.min_crown_quality)
+      : 0;
+  const wq = rule.weights.quality;
+  const ws = rule.weights.speed;
+  const wc = rule.weights.cost;
+
+  const qualityOf = (entry: RoundEvidenceEntry): number => {
+    const q =
+      qualitiesByEntryId?.get(entry.entry_id) ?? entry.quality_score ?? 0;
+    return Math.max(0, Math.min(1, Number.isFinite(q) ? q : 0));
+  };
+
+  const survivors = evidence.entries.filter((e) => e.status === "scored");
+  const qualified =
+    isV2 && minCrownQ > 0
+      ? survivors.filter((e) => qualityOf(e) >= minCrownQ)
+      : survivors;
+  const anchorPool = qualified.length > 0 ? qualified : survivors;
+
+  const posTimes = anchorPool
+    .map((e) => e.sandbox_wall_s)
+    .filter(
+      (t): t is number => typeof t === "number" && Number.isFinite(t) && t > 0
+    );
+  const posCosts = anchorPool
+    .map((e) => e.cost_usd)
+    .filter(
+      (c): c is number => typeof c === "number" && Number.isFinite(c) && c > 0
+    );
+  const minT = posTimes.length > 0 ? Math.min(...posTimes) : null;
+  const minC = posCosts.length > 0 ? Math.min(...posCosts) : null;
+
+  const out: Record<number, RecomputedCompositeScore> = {};
+  for (const entry of evidence.entries) {
+    if (entry.status !== "scored") {
+      out[entry.entry_id] = {
+        entryId: entry.entry_id,
+        submissionId: entry.submission_id,
+        quality: 0,
+        speed: 0,
+        cost: 0,
+        finalScore: 0,
+      };
+      continue;
+    }
+    const q = qualityOf(entry);
+    const s = efficiencyScore(entry.sandbox_wall_s ?? 0, minT, effScaling);
+    const c = efficiencyScore(entry.cost_usd ?? 0, minC, effScaling);
+    const finalScore = isV2
+      ? wq * q + q * (ws * s + wc * c)
+      : wq * q + ws * s + wc * c;
+    out[entry.entry_id] = {
+      entryId: entry.entry_id,
+      submissionId: entry.submission_id,
+      quality: Number(q.toFixed(6)),
+      speed: Number(s.toFixed(6)),
+      cost: Number(c.toFixed(6)),
+      finalScore: Number(finalScore.toFixed(6)),
+    };
+  }
+  return out;
+}
+
 export type EntryAuditResult = {
   entryId: number;
   submissionId: number;
@@ -523,6 +640,7 @@ export type EntryAuditResult = {
   qualityDelta: number | null;
   metricAggregation: "arithmetic" | "geometric";
   labelAggregation: "arithmetic" | "geometric";
+  efficiencyScaling: EfficiencyScaling;
   minCrownQuality: number | null;
   healthyStudyCount: number;
   healthyAnyLabelFlagged: number;
@@ -617,6 +735,8 @@ export function auditRoundEntry(
     rule.metric_aggregation === "geometric" ? "geometric" : "arithmetic";
   const labelAggregation =
     rule.label_aggregation === "geometric" ? "geometric" : "arithmetic";
+  const efficiencyScaling: EfficiencyScaling =
+    rule.efficiency_scaling === "log_ratio" ? "log_ratio" : "linear";
   const minCrownQuality =
     typeof rule.min_crown_quality === "number" &&
     Number.isFinite(rule.min_crown_quality)
@@ -837,6 +957,7 @@ export function auditRoundEntry(
     qualityDelta,
     metricAggregation,
     labelAggregation,
+    efficiencyScaling,
     minCrownQuality,
     healthyStudyCount,
     healthyAnyLabelFlagged,
