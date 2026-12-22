@@ -4,8 +4,14 @@ import {
   binaryAuroc,
   chanceAdjustedFbeta,
   confusionAtThreshold,
+  efficiencyScore,
   qualityCurve,
+  recomputeRoundCompositeScores,
 } from "@/lib/api/audit-math";
+import {
+  buildRoundAuditSummary,
+  formatRoundAuditMarkdown,
+} from "@/lib/api/audit-summary";
 import {
   formatAllowedGpus,
   formatRoundEntryGpu,
@@ -1903,5 +1909,148 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
         entries: unsorted,
       })
     ).toBe(0.81);
+  });
+
+  it("preserves efficiency_scaling: log_ratio across parsers, audit-math, and audit-summary (RADiant-subnet#80 parity)", () => {
+    const camp = parseCampaign({
+      campaign_id: "testnet-cxr-002",
+      title: "CXR 002",
+      status: "open",
+      manifest_hash: "sha256:abc",
+      manifest: {
+        manifest_version: 1,
+        campaign_id: "testnet-cxr-002",
+        labels: ["tuberculosis"],
+        scoring_rule: {
+          name: "weighted_quality_speed_cost_v2",
+          metric: "auroc_fbeta",
+          metric_aggregation: "geometric",
+          label_aggregation: "geometric",
+          efficiency_scaling: "log_ratio",
+          pricing_version: "modal-sandbox-v2",
+          overtake_epsilon: 0.05,
+          min_overtake_pauroc_gain: 0.01,
+          min_crown_quality: 0.4,
+          weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+        },
+      },
+    });
+    expect(camp.manifest.scoring_rule.efficiency_scaling).toBe("log_ratio");
+    expect(camp.manifest.scoring_rule.pricing_version).toBe("modal-sandbox-v2");
+
+    // Exact match with round/score.py:_efficiency_score
+    expect(efficiencyScore(10, 10, "log_ratio")).toBe(1);
+    expect(efficiencyScore(5, 10, "log_ratio")).toBe(1);
+    expect(efficiencyScore(20, 10, "log_ratio")).toBeCloseTo(
+      1 / (1 + Math.log(2)),
+      12
+    );
+    expect(efficiencyScore(100, 1, "log_ratio")).toBeCloseTo(
+      1 / (1 + Math.log(100)),
+      12
+    );
+    expect(efficiencyScore(20, 10, "linear")).toBeCloseTo(0.5, 12);
+    expect(efficiencyScore(10, null, "log_ratio")).toBe(1);
+
+    // Full round composite score recomputation honoring min_crown_quality anchor gate + log_ratio
+    const evidence = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 99,
+      campaign_id: "testnet-cxr-002",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 8550000,
+      manifest_hash: "sha256:abc",
+      labels: ["tuberculosis"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.05,
+      min_overtake_pauroc_gain: 0.01,
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc_fbeta",
+        metric_aggregation: "geometric",
+        label_aggregation: "geometric",
+        efficiency_scaling: "log_ratio",
+        overtake_epsilon: 0.05,
+        min_crown_quality: 0.4,
+        weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+      },
+      items: [
+        { opaque_item_id: "i1", item_index: 0, labels: { tuberculosis: true } },
+        { opaque_item_id: "i2", item_index: 1, labels: { tuberculosis: false } },
+      ],
+      entries: [
+        {
+          entry_id: 1,
+          submission_id: 10,
+          sha256: "sha256:a",
+          hotkey: "5A",
+          role: "leader",
+          status: "scored",
+          sandbox_wall_s: 20,
+          cost_usd: 0.04,
+          quality_score: 0.75,
+          predictions: {
+            i1: { tuberculosis: 0.9 },
+            i2: { tuberculosis: 0.1 },
+          },
+        },
+        {
+          entry_id: 2,
+          submission_id: 11,
+          sha256: "sha256:b",
+          hotkey: "5B",
+          role: "challenger",
+          status: "scored",
+          sandbox_wall_s: 10,
+          cost_usd: 0.01,
+          quality_score: 0.65,
+          predictions: {
+            i1: { tuberculosis: 0.8 },
+            i2: { tuberculosis: 0.2 },
+          },
+        },
+        {
+          // Below min_crown_quality (0.4): must NOT set min_t / min_c anchor
+          entry_id: 3,
+          submission_id: 12,
+          sha256: "sha256:c",
+          hotkey: "5C",
+          role: "challenger",
+          status: "scored",
+          sandbox_wall_s: 1,
+          cost_usd: 0.0001,
+          quality_score: 0.2,
+          predictions: {
+            i1: { tuberculosis: 0.5 },
+            i2: { tuberculosis: 0.5 },
+          },
+        },
+      ],
+    });
+
+    expect(evidence.scoring_rule.efficiency_scaling).toBe("log_ratio");
+    const scores = recomputeRoundCompositeScores(evidence);
+    // Entry 2 is the qualified anchor (t=10, c=0.01) -> S=1, C=1
+    expect(scores[2].speed).toBe(1);
+    expect(scores[2].cost).toBe(1);
+    // Entry 1 has 2x wall, 4x cost vs Entry 2 -> log_ratio S = 1/(1+ln 2), C = 1/(1+ln 4)
+    const expS1 = 1 / (1 + Math.log(2));
+    const expC1 = 1 / (1 + Math.log(4));
+    expect(scores[1].speed).toBeCloseTo(expS1, 6);
+    expect(scores[1].cost).toBeCloseTo(expC1, 6);
+    expect(scores[1].finalScore).toBeCloseTo(
+      0.75 * (0.7 + 0.15 * expS1 + 0.15 * expC1),
+      6
+    );
+    // Entry 3 is faster than qualified anchor -> clamped to 1.0
+    expect(scores[3].speed).toBe(1);
+    expect(scores[3].cost).toBe(1);
+
+    // Server audit summary & markdown expose efficiency_scaling
+    const summary = buildRoundAuditSummary(evidence);
+    expect(summary.scoring_rule.efficiency_scaling).toBe("log_ratio");
+    const md = formatRoundAuditMarkdown(summary);
+    expect(md).toContain("efficiency=log_ratio");
   });
 });

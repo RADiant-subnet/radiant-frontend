@@ -145,6 +145,9 @@ export function CampaignMetadata({
                 {rule.healthy_negative_weight !== undefined
                   ? ` · ${Math.round(rule.healthy_negative_weight * 100)}/${Math.round((1 - rule.healthy_negative_weight) * 100)} neg weighting`
                   : ""}
+                {rule.efficiency_scaling === "log_ratio"
+                  ? " · log-ratio S/C scaling"
+                  : ""}
                 )
               </span>
             </Row>

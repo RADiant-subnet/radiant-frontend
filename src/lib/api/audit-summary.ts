@@ -133,6 +133,7 @@ export type RoundAuditSummary = {
     metric: string;
     metric_aggregation: "arithmetic" | "geometric";
     label_aggregation: "arithmetic" | "geometric";
+    efficiency_scaling: "linear" | "log_ratio";
     max_fpr: number;
     fbeta_beta: number;
     rule_threshold: number;
@@ -380,6 +381,8 @@ export function buildRoundAuditSummary(
         rule.metric_aggregation === "geometric" ? "geometric" : "arithmetic",
       label_aggregation:
         rule.label_aggregation === "geometric" ? "geometric" : "arithmetic",
+      efficiency_scaling:
+        rule.efficiency_scaling === "log_ratio" ? "log_ratio" : "linear",
       max_fpr: ruleMaxFpr,
       fbeta_beta: rule.fbeta?.beta ?? 2.0,
       rule_threshold: ruleThreshold,
@@ -439,6 +442,9 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
     sr.name ?? sr.metric,
     `metric=${sr.metric_aggregation}`,
     `label=${sr.label_aggregation}`,
+    ...(sr.efficiency_scaling === "log_ratio"
+      ? ["efficiency=log_ratio"]
+      : []),
     `${aucHeader}`,
     `F${betaStr} @ ${sr.evaluated_threshold.toFixed(2)}${customThreshold ? ` (rule: ${sr.rule_threshold.toFixed(2)})` : ""}`,
   ];

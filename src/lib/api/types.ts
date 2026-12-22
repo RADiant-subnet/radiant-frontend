@@ -102,6 +102,8 @@ export type CampaignManifest = {
     metric: "auroc" | "fbeta" | "auroc_fbeta" | string;
     metric_aggregation?: "arithmetic" | "geometric" | string;
     label_aggregation?: "arithmetic" | "geometric" | string;
+    efficiency_scaling?: "linear" | "log_ratio" | string;
+    pricing_version?: string;
     healthy_negative_weight?: number;
     weights: {
       quality: number;

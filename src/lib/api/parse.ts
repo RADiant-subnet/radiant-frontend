@@ -192,12 +192,18 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
   const healthyNegWeight = asNullableNumber(obj.healthy_negative_weight);
   const topMaxFpr = asNullableNumber(obj.max_fpr);
   const minOvertakePaurocGain = asNullableNumber(obj.min_overtake_pauroc_gain);
+  const efficiencyScaling = asNullableString(obj.efficiency_scaling);
+  const pricingVersion = asNullableString(obj.pricing_version);
 
   return {
     name: asNullableString(obj.name) ?? undefined,
     metric: asString(obj.metric, "auroc_fbeta"),
     metric_aggregation: asNullableString(obj.metric_aggregation) ?? undefined,
     label_aggregation: asNullableString(obj.label_aggregation) ?? undefined,
+    ...(efficiencyScaling !== null
+      ? { efficiency_scaling: efficiencyScaling }
+      : {}),
+    ...(pricingVersion !== null ? { pricing_version: pricingVersion } : {}),
     ...(healthyNegWeight !== null
       ? { healthy_negative_weight: healthyNegWeight }
       : {}),
