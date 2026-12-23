@@ -204,6 +204,12 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
   const effCostRed = effOvertakeRaw
     ? asNullableNumber(effOvertakeRaw.min_cost_reduction_ratio)
     : null;
+  const effLabelQDrop = effOvertakeRaw
+    ? asNullableNumber(effOvertakeRaw.max_label_q_drop)
+    : null;
+  const effLabelPaurocDrop = effOvertakeRaw
+    ? asNullableNumber(effOvertakeRaw.max_label_pauroc_drop)
+    : null;
   const efficiencyOvertake =
     effOvertakeRaw && effSpeedup !== null && effCostRed !== null
       ? {
@@ -211,6 +217,12 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
           min_cost_reduction_ratio: effCostRed,
           max_quality_drop: asNumber(effOvertakeRaw.max_quality_drop, 0),
           max_pauroc_drop: asNumber(effOvertakeRaw.max_pauroc_drop, 0),
+          ...(effLabelQDrop !== null
+            ? { max_label_q_drop: effLabelQDrop }
+            : {}),
+          ...(effLabelPaurocDrop !== null
+            ? { max_label_pauroc_drop: effLabelPaurocDrop }
+            : {}),
         }
       : undefined;
   const efficiencyScaling = asNullableString(obj.efficiency_scaling);

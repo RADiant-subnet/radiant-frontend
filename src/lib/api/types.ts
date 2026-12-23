@@ -43,6 +43,8 @@ export type EfficiencyOvertakeRule = {
   min_cost_reduction_ratio: number;
   max_quality_drop: number;
   max_pauroc_drop: number;
+  max_label_q_drop?: number;
+  max_label_pauroc_drop?: number;
 };
 
 export type QualityCurve = {

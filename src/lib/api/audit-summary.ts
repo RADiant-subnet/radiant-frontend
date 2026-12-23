@@ -408,7 +408,10 @@ export function buildRoundAuditSummary(
           ? rule.anchor_quality_margin
           : null,
       overtake_epsilon: evidence.overtake_epsilon,
-      min_overtake_pauroc_gain: evidence.min_overtake_pauroc_gain ?? null,
+      min_overtake_pauroc_gain:
+        evidence.min_overtake_pauroc_gain ??
+        rule.min_overtake_pauroc_gain ??
+        null,
       require_non_regressing_quality: Boolean(
         rule.require_non_regressing_quality
       ),
@@ -485,8 +488,20 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
   if (sr.efficiency_overtake !== null) {
     const eo = sr.efficiency_overtake;
     const aucMetricLabel = sr.max_fpr < 1 ? "pAUROC" : "AUROC";
+    const dropParts = [
+      `ΔQ>=-${eo.max_quality_drop}`,
+      `Δ${aucMetricLabel}>=-${eo.max_pauroc_drop}`,
+    ];
+    if (eo.max_label_pauroc_drop !== undefined) {
+      dropParts.push(
+        `per-label Δ${aucMetricLabel}>=-${eo.max_label_pauroc_drop}`
+      );
+    }
+    if (eo.max_label_q_drop !== undefined) {
+      dropParts.push(`per-label Δq>=-${eo.max_label_q_drop}`);
+    }
     ruleParts.push(
-      `efficiency overtake>=${eo.min_speedup_ratio}x speed/${eo.min_cost_reduction_ratio}x cost (ΔQ>=-${eo.max_quality_drop}, Δ${aucMetricLabel}>=-${eo.max_pauroc_drop})`
+      `efficiency overtake>=${eo.min_speedup_ratio}x speed/${eo.min_cost_reduction_ratio}x cost (${dropParts.join(", ")})`
     );
   }
   lines.push(`- **Scoring Rule:** ${ruleParts.join(" · ")}`);
