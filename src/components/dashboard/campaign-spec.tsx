@@ -120,10 +120,11 @@ export function CampaignMetadata({
           </Row>
           <Row label="Quality metric">
             {(() => {
-              const aucMetricLabel =
-                (rule.auroc?.max_fpr ?? rule.max_fpr ?? 1) < 1
-                  ? "pAUROC"
-                  : "AUROC";
+              const ruleMaxFpr =
+                rule.metric === "auroc"
+                  ? (rule.max_fpr ?? 1.0)
+                  : (rule.auroc?.max_fpr ?? 1.0);
+              const aucMetricLabel = ruleMaxFpr < 1 ? "pAUROC" : "AUROC";
               return (
                 <span className="text-secondary">
                   {rule.metric} (overtake ε = {rule.overtake_epsilon}
