@@ -50,6 +50,7 @@ import {
   describeNonScoredAuditEntry,
   describeRoundOutcome,
   effectiveLeaderScore,
+  formatAnchorMargin,
   formatWeightPercent,
   isQualityGatedScoringRule,
   isScoredProgressEntry,
@@ -2063,6 +2064,9 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(formatWeightPercent(0.85)).toBe("85%");
     expect(formatWeightPercent(0.075)).toBe("7.5%");
     expect(formatWeightPercent(0.15)).toBe("15%");
+    expect(formatAnchorMargin(0.05)).toBe("0.05");
+    expect(formatAnchorMargin(0.004)).toBe("0.004");
+    expect(formatAnchorMargin(0)).toBe("0.00");
 
     const baseScoringRule = {
       name: "weighted_quality_speed_cost_v2",
@@ -2072,6 +2076,7 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
       efficiency_scaling: "log_ratio",
       overtake_epsilon: 0.05,
       min_overtake_pauroc_gain: 0.025,
+      require_non_regressing_quality: true,
       anchor_quality_margin: 0.05,
       efficiency_overtake: {
         min_speedup_ratio: 2.0,
@@ -2178,12 +2183,23 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(vacantScores[10].finalScore).toBeCloseTo(0.72, 6);
 
     const summary = buildRoundAuditSummary(leaderEv);
+    expect(summary.scoring_rule.require_non_regressing_quality).toBe(true);
     expect(summary.scoring_rule.anchor_quality_margin).toBe(0.05);
     expect(summary.scoring_rule.efficiency_overtake).toEqual(
       baseScoringRule.efficiency_overtake
     );
     const md = formatRoundAuditMarkdown(summary);
     expect(md).toContain("anchor margin=0.05");
+    expect(md).toContain("non-regressing Q");
     expect(md).toContain("efficiency overtake>=2x speed/2x cost");
+
+    // Small non-zero anchor margins (e.g. 0.004) must remain visibly non-zero in Markdown.
+    const smallMarginEv = parseRoundEvidence({
+      ...leaderEv,
+      scoring_rule: { ...baseScoringRule, anchor_quality_margin: 0.004 },
+    });
+    expect(
+      formatRoundAuditMarkdown(buildRoundAuditSummary(smallMarginEv))
+    ).toContain("anchor margin=0.004");
   });
 });

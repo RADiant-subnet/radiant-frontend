@@ -119,6 +119,7 @@ export type CampaignManifest = {
     };
     overtake_epsilon: number;
     min_overtake_pauroc_gain?: number;
+    require_non_regressing_quality?: boolean;
     anchor_quality_margin?: number;
     efficiency_overtake?: EfficiencyOvertakeRule;
     min_crown_quality?: number;

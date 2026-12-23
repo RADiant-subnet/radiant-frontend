@@ -10,6 +10,7 @@ import {
   truncateMiddle,
 } from "@/lib/api/format";
 import {
+  formatAnchorMargin,
   formatQualityFloor,
   formatWeightPercent,
   isQualityGatedScoringRule,
@@ -118,27 +119,37 @@ export function CampaignMetadata({
             </div>
           </Row>
           <Row label="Quality metric">
-            <span className="text-secondary">
-              {rule.metric} (overtake ε = {rule.overtake_epsilon}
-              {rule.min_overtake_pauroc_gain !== undefined &&
-              rule.min_overtake_pauroc_gain > 0
-                ? ` · Δ${
-                    (rule.auroc?.max_fpr ?? rule.max_fpr ?? 1) < 1
-                      ? "pAUROC"
-                      : "AUROC"
-                  } ≥ +${rule.min_overtake_pauroc_gain} & non-regressing Q`
-                : ""}
-              {rule.efficiency_overtake
-                ? ` or ≥${rule.efficiency_overtake.min_speedup_ratio}× speed / ≥${rule.efficiency_overtake.min_cost_reduction_ratio}× cost (ΔQ ≥ -${rule.efficiency_overtake.max_quality_drop})`
-                : ""}
-              {minCrownQ !== null
-                ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`
-                : ""}
-              {rule.anchor_quality_margin !== undefined
-                ? ` · anchor margin ${rule.anchor_quality_margin.toFixed(2)}`
-                : ""}
-              )
-            </span>
+            {(() => {
+              const aucMetricLabel =
+                (rule.auroc?.max_fpr ?? rule.max_fpr ?? 1) < 1
+                  ? "pAUROC"
+                  : "AUROC";
+              return (
+                <span className="text-secondary">
+                  {rule.metric} (overtake ε = {rule.overtake_epsilon}
+                  {rule.min_overtake_pauroc_gain !== undefined &&
+                  rule.min_overtake_pauroc_gain > 0
+                    ? ` · Δ${aucMetricLabel} ≥ +${rule.min_overtake_pauroc_gain}${
+                        rule.require_non_regressing_quality
+                          ? " & non-regressing Q"
+                          : ""
+                      }`
+                    : rule.require_non_regressing_quality
+                      ? " · non-regressing Q"
+                      : ""}
+                  {rule.efficiency_overtake
+                    ? ` or ≥${rule.efficiency_overtake.min_speedup_ratio}× speed / ≥${rule.efficiency_overtake.min_cost_reduction_ratio}× cost (ΔQ ≥ -${rule.efficiency_overtake.max_quality_drop}, Δ${aucMetricLabel} ≥ -${rule.efficiency_overtake.max_pauroc_drop})`
+                    : ""}
+                  {minCrownQ !== null
+                    ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`
+                    : ""}
+                  {rule.anchor_quality_margin !== undefined
+                    ? ` · anchor margin ${formatAnchorMargin(rule.anchor_quality_margin)}`
+                    : ""}
+                  )
+                </span>
+              );
+            })()}
           </Row>
           {qualityGated || rule.efficiency_scaling === "log_ratio" ? (
             <Row label="Scoring rule">

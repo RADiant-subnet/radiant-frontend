@@ -12,6 +12,7 @@ import {
   formatSeconds,
   formatUsd,
 } from "@/lib/api/format";
+import { formatAnchorMargin } from "@/lib/api/scoring";
 import type {
   EfficiencyOvertakeRule,
   RoundEvidence,
@@ -148,6 +149,7 @@ export type RoundAuditSummary = {
     anchor_quality_margin: number | null;
     overtake_epsilon: number;
     min_overtake_pauroc_gain: number | null;
+    require_non_regressing_quality: boolean;
     efficiency_overtake: EfficiencyOvertakeRule | null;
     weights: {
       quality: number;
@@ -407,6 +409,9 @@ export function buildRoundAuditSummary(
           : null,
       overtake_epsilon: evidence.overtake_epsilon,
       min_overtake_pauroc_gain: evidence.min_overtake_pauroc_gain ?? null,
+      require_non_regressing_quality: Boolean(
+        rule.require_non_regressing_quality
+      ),
       efficiency_overtake: rule.efficiency_overtake ?? null,
       weights: rule.weights,
     },
@@ -470,12 +475,18 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
     ruleParts.push(`crown floor>=${sr.min_crown_quality.toFixed(2)}`);
   }
   if (sr.anchor_quality_margin !== null) {
-    ruleParts.push(`anchor margin=${sr.anchor_quality_margin.toFixed(2)}`);
+    ruleParts.push(
+      `anchor margin=${formatAnchorMargin(sr.anchor_quality_margin)}`
+    );
+  }
+  if (sr.require_non_regressing_quality) {
+    ruleParts.push("non-regressing Q");
   }
   if (sr.efficiency_overtake !== null) {
     const eo = sr.efficiency_overtake;
+    const aucMetricLabel = sr.max_fpr < 1 ? "pAUROC" : "AUROC";
     ruleParts.push(
-      `efficiency overtake>=${eo.min_speedup_ratio}x speed/${eo.min_cost_reduction_ratio}x cost (ΔQ>=-${eo.max_quality_drop}, ΔpAUROC>=-${eo.max_pauroc_drop})`
+      `efficiency overtake>=${eo.min_speedup_ratio}x speed/${eo.min_cost_reduction_ratio}x cost (ΔQ>=-${eo.max_quality_drop}, Δ${aucMetricLabel}>=-${eo.max_pauroc_drop})`
     );
   }
   lines.push(`- **Scoring Rule:** ${ruleParts.join(" · ")}`);
