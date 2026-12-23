@@ -571,6 +571,12 @@ export function recomputeRoundCompositeScores(
     Number.isFinite(rule.min_crown_quality)
       ? Math.max(0, rule.min_crown_quality)
       : 0;
+  const anchorMargin =
+    isV2 &&
+    typeof rule.anchor_quality_margin === "number" &&
+    Number.isFinite(rule.anchor_quality_margin)
+      ? Math.max(0, Math.min(1, rule.anchor_quality_margin))
+      : null;
   const wq = rule.weights.quality;
   const ws = rule.weights.speed;
   const wc = rule.weights.cost;
@@ -582,22 +588,51 @@ export function recomputeRoundCompositeScores(
   };
 
   const survivors = evidence.entries.filter((e) => e.status === "scored");
-  const qualified =
-    isV2 && minCrownQ > 0
-      ? survivors.filter((e) => qualityOf(e) >= minCrownQ)
-      : survivors;
-  const anchorPool = qualified.length > 0 ? qualified : survivors;
+  let anchorPool: RoundEvidenceEntry[];
+  if (isV2 && (minCrownQ > 0 || anchorMargin !== null)) {
+    const qualified = survivors.filter((e) => qualityOf(e) >= minCrownQ);
+    if (qualified.length > 0 && anchorMargin !== null) {
+      const leaderQEntry = qualified.find((e) => e.role === "leader");
+      const refQ =
+        leaderQEntry !== undefined
+          ? qualityOf(leaderQEntry)
+          : Math.max(...qualified.map((e) => qualityOf(e)));
+      const anchorFloor = Math.max(minCrownQ, refQ - anchorMargin);
+      const competitive = qualified.filter(
+        (e) => qualityOf(e) >= anchorFloor - 1e-12
+      );
+      anchorPool = competitive.length > 0 ? competitive : qualified;
+    } else {
+      anchorPool = qualified.length > 0 ? qualified : survivors;
+    }
+  } else {
+    anchorPool = survivors;
+  }
 
-  const posTimes = anchorPool
+  let posTimes = anchorPool
     .map((e) => e.sandbox_wall_s)
     .filter(
       (t): t is number => typeof t === "number" && Number.isFinite(t) && t > 0
     );
-  const posCosts = anchorPool
+  if (posTimes.length === 0 && anchorPool !== survivors) {
+    posTimes = survivors
+      .map((e) => e.sandbox_wall_s)
+      .filter(
+        (t): t is number => typeof t === "number" && Number.isFinite(t) && t > 0
+      );
+  }
+  let posCosts = anchorPool
     .map((e) => e.cost_usd)
     .filter(
       (c): c is number => typeof c === "number" && Number.isFinite(c) && c > 0
     );
+  if (posCosts.length === 0 && anchorPool !== survivors) {
+    posCosts = survivors
+      .map((e) => e.cost_usd)
+      .filter(
+        (c): c is number => typeof c === "number" && Number.isFinite(c) && c > 0
+      );
+  }
   const minT = posTimes.length > 0 ? Math.min(...posTimes) : null;
   const minC = posCosts.length > 0 ? Math.min(...posCosts) : null;
 

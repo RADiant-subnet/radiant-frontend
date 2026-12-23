@@ -12,7 +12,12 @@ import {
   formatSeconds,
   formatUsd,
 } from "@/lib/api/format";
-import type { RoundEvidence, RoundEvidenceEntry } from "@/lib/api/types";
+import { formatAnchorMargin } from "@/lib/api/scoring";
+import type {
+  EfficiencyOvertakeRule,
+  RoundEvidence,
+  RoundEvidenceEntry,
+} from "@/lib/api/types";
 
 export const AUDIT_VERIFY_TOLERANCE = 1e-6;
 
@@ -141,8 +146,11 @@ export type RoundAuditSummary = {
     target_prevalence: number | null;
     healthy_negative_weight: number | null;
     min_crown_quality: number | null;
+    anchor_quality_margin: number | null;
     overtake_epsilon: number;
     min_overtake_pauroc_gain: number | null;
+    require_non_regressing_quality: boolean;
+    efficiency_overtake: EfficiencyOvertakeRule | null;
     weights: {
       quality: number;
       speed: number;
@@ -394,8 +402,17 @@ export function buildRoundAuditSummary(
         Number.isFinite(rule.min_crown_quality)
           ? rule.min_crown_quality
           : null,
+      anchor_quality_margin:
+        typeof rule.anchor_quality_margin === "number" &&
+        Number.isFinite(rule.anchor_quality_margin)
+          ? rule.anchor_quality_margin
+          : null,
       overtake_epsilon: evidence.overtake_epsilon,
       min_overtake_pauroc_gain: evidence.min_overtake_pauroc_gain ?? null,
+      require_non_regressing_quality: Boolean(
+        rule.require_non_regressing_quality
+      ),
+      efficiency_overtake: rule.efficiency_overtake ?? null,
       weights: rule.weights,
     },
     entries,
@@ -456,6 +473,21 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
   }
   if (sr.min_crown_quality !== null) {
     ruleParts.push(`crown floor>=${sr.min_crown_quality.toFixed(2)}`);
+  }
+  if (sr.anchor_quality_margin !== null) {
+    ruleParts.push(
+      `anchor margin=${formatAnchorMargin(sr.anchor_quality_margin)}`
+    );
+  }
+  if (sr.require_non_regressing_quality) {
+    ruleParts.push("non-regressing Q");
+  }
+  if (sr.efficiency_overtake !== null) {
+    const eo = sr.efficiency_overtake;
+    const aucMetricLabel = sr.max_fpr < 1 ? "pAUROC" : "AUROC";
+    ruleParts.push(
+      `efficiency overtake>=${eo.min_speedup_ratio}x speed/${eo.min_cost_reduction_ratio}x cost (ΔQ>=-${eo.max_quality_drop}, Δ${aucMetricLabel}>=-${eo.max_pauroc_drop})`
+    );
   }
   lines.push(`- **Scoring Rule:** ${ruleParts.join(" · ")}`);
   lines.push(

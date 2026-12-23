@@ -10,7 +10,9 @@ import {
   truncateMiddle,
 } from "@/lib/api/format";
 import {
+  formatAnchorMargin,
   formatQualityFloor,
+  formatWeightPercent,
   isQualityGatedScoringRule,
   minCrownQualityFor,
 } from "@/lib/api/scoring";
@@ -68,9 +70,12 @@ export function CampaignMetadata({
     emission_rule,
   } = manifest;
 
-  const qPct = Math.round(rule.weights.quality * 100);
-  const sPct = Math.round(rule.weights.speed * 100);
-  const cPct = Math.round(rule.weights.cost * 100);
+  const qPct = rule.weights.quality * 100;
+  const sPct = rule.weights.speed * 100;
+  const cPct = rule.weights.cost * 100;
+  const qLabel = formatWeightPercent(rule.weights.quality);
+  const sLabel = formatWeightPercent(rule.weights.speed);
+  const cLabel = formatWeightPercent(rule.weights.cost);
   const minCrownQ = minCrownQualityFor(rule);
   const qualityGated = isQualityGatedScoringRule(rule);
 
@@ -84,51 +89,68 @@ export function CampaignMetadata({
                 <div
                   className="bg-accent"
                   style={{ width: `${qPct}%` }}
-                  title={`Quality ${qPct}%`}
+                  title={`Quality ${qLabel}`}
                 />
                 <div
                   className="bg-emerald"
                   style={{ width: `${sPct}%` }}
-                  title={`Speed ${sPct}%`}
+                  title={`Speed ${sLabel}`}
                 />
                 <div
                   className="bg-gold"
                   style={{ width: `${cPct}%` }}
-                  title={`Cost ${cPct}%`}
+                  title={`Cost ${cLabel}`}
                 />
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 font-sans text-caption text-secondary tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2 rounded-full bg-accent" />
-                  Quality {formatPercent(rule.weights.quality, 0)}
+                  Quality {qLabel}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2 rounded-full bg-emerald" />
-                  Speed {formatPercent(rule.weights.speed, 0)}
+                  Speed {sLabel}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2 rounded-full bg-gold" />
-                  Cost {formatPercent(rule.weights.cost, 0)}
+                  Cost {cLabel}
                 </span>
               </div>
             </div>
           </Row>
           <Row label="Quality metric">
-            <span className="text-secondary">
-              {rule.metric} (overtake ε = {rule.overtake_epsilon}
-              {rule.min_overtake_pauroc_gain !== undefined &&
-              rule.min_overtake_pauroc_gain > 0
-                ? ` · Δ${
-                    (rule.auroc?.max_fpr ?? rule.max_fpr ?? 1) < 1
-                      ? "pAUROC"
-                      : "AUROC"
-                  } ≥ +${rule.min_overtake_pauroc_gain}`
-                : ""}
-              {minCrownQ !== null
-                ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`
-                : ""}
-              )
-            </span>
+            {(() => {
+              const ruleMaxFpr =
+                rule.metric === "auroc"
+                  ? (rule.max_fpr ?? 1.0)
+                  : (rule.auroc?.max_fpr ?? 1.0);
+              const aucMetricLabel = ruleMaxFpr < 1 ? "pAUROC" : "AUROC";
+              return (
+                <span className="text-secondary">
+                  {rule.metric} (overtake ε = {rule.overtake_epsilon}
+                  {rule.min_overtake_pauroc_gain !== undefined &&
+                  rule.min_overtake_pauroc_gain > 0
+                    ? ` · Δ${aucMetricLabel} ≥ +${rule.min_overtake_pauroc_gain}${
+                        rule.require_non_regressing_quality
+                          ? " & non-regressing Q"
+                          : ""
+                      }`
+                    : rule.require_non_regressing_quality
+                      ? " · non-regressing Q"
+                      : ""}
+                  {rule.efficiency_overtake
+                    ? ` or ≥${rule.efficiency_overtake.min_speedup_ratio}× speed / ≥${rule.efficiency_overtake.min_cost_reduction_ratio}× cost (ΔQ ≥ -${rule.efficiency_overtake.max_quality_drop}, Δ${aucMetricLabel} ≥ -${rule.efficiency_overtake.max_pauroc_drop})`
+                    : ""}
+                  {minCrownQ !== null
+                    ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`
+                    : ""}
+                  {rule.anchor_quality_margin !== undefined
+                    ? ` · anchor margin ${formatAnchorMargin(rule.anchor_quality_margin)}`
+                    : ""}
+                  )
+                </span>
+              );
+            })()}
           </Row>
           {qualityGated || rule.efficiency_scaling === "log_ratio" ? (
             <Row label="Scoring rule">

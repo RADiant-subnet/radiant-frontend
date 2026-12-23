@@ -30,6 +30,33 @@ export function formatQualityFloor(floor: number): string {
 }
 
 /**
+ * Format a composite weight fraction cleanly as a percentage, preserving a
+ * single decimal place for fractional weights like `0.075` (`"7.5%"`) while
+ * keeping whole percentages compact (`0.85` -> `"85%"`).
+ */
+export function formatWeightPercent(weight: number): string {
+  if (!Number.isFinite(weight)) return "—";
+  const pct = weight * 100;
+  return Math.abs(pct - Math.round(pct)) < 1e-6
+    ? `${Math.round(pct)}%`
+    : `${Number(pct.toFixed(1))}%`;
+}
+
+/**
+ * Format an `anchor_quality_margin` cleanly without rounding small non-zero
+ * margins (e.g. `0.004`) to `"0.00"`, while keeping standard values like
+ * `0.05` readable as `"0.05"`.
+ */
+export function formatAnchorMargin(margin: number): string {
+  if (!Number.isFinite(margin)) return "0.00";
+  const scaled = margin * 100;
+  if (Math.abs(scaled - Math.round(scaled)) < 1e-6) {
+    return margin.toFixed(2);
+  }
+  return String(Number(margin.toFixed(6)));
+}
+
+/**
  * Return the active minimum crown quality floor for a scoring rule, or `null` when none applies.
  */
 export function minCrownQualityFor(

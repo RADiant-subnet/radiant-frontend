@@ -38,6 +38,13 @@ export type VisibilityPolicy = {
   fast_reveal_delay_s?: number | null;
 };
 
+export type EfficiencyOvertakeRule = {
+  min_speedup_ratio: number;
+  min_cost_reduction_ratio: number;
+  max_quality_drop: number;
+  max_pauroc_drop: number;
+};
+
 export type QualityCurve = {
   chance: number;
   knee: number;
@@ -112,6 +119,9 @@ export type CampaignManifest = {
     };
     overtake_epsilon: number;
     min_overtake_pauroc_gain?: number;
+    require_non_regressing_quality?: boolean;
+    anchor_quality_margin?: number;
+    efficiency_overtake?: EfficiencyOvertakeRule;
     min_crown_quality?: number;
     label_weights?: Record<string, number>;
     max_fpr?: number;

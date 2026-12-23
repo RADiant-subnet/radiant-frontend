@@ -50,6 +50,8 @@ import {
   describeNonScoredAuditEntry,
   describeRoundOutcome,
   effectiveLeaderScore,
+  formatAnchorMargin,
+  formatWeightPercent,
   isQualityGatedScoringRule,
   isScoredProgressEntry,
   minCrownQualityFor,
@@ -2056,5 +2058,148 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(summary.scoring_rule.efficiency_scaling).toBe("log_ratio");
     const md = formatRoundAuditMarkdown(summary);
     expect(md).toContain("efficiency=log_ratio");
+  });
+
+  it("enforces dynamic anchor_quality_margin, parses efficiency_overtake, and formats fractional weights", () => {
+    expect(formatWeightPercent(0.85)).toBe("85%");
+    expect(formatWeightPercent(0.075)).toBe("7.5%");
+    expect(formatWeightPercent(0.15)).toBe("15%");
+    expect(formatAnchorMargin(0.05)).toBe("0.05");
+    expect(formatAnchorMargin(0.004)).toBe("0.004");
+    expect(formatAnchorMargin(0)).toBe("0.00");
+
+    const baseScoringRule = {
+      name: "weighted_quality_speed_cost_v2",
+      metric: "auroc_fbeta",
+      metric_aggregation: "geometric",
+      label_aggregation: "geometric",
+      efficiency_scaling: "log_ratio",
+      overtake_epsilon: 0.05,
+      min_overtake_pauroc_gain: 0.025,
+      require_non_regressing_quality: true,
+      anchor_quality_margin: 0.05,
+      efficiency_overtake: {
+        min_speedup_ratio: 2.0,
+        min_cost_reduction_ratio: 2.0,
+        max_quality_drop: 0.003,
+        max_pauroc_drop: 0.003,
+      },
+      min_crown_quality: 0.4,
+      weights: { quality: 0.85, speed: 0.075, cost: 0.075 },
+    };
+
+    // Case 1: Active leader (Q=0.72) + fast low-Q decoy (Q=0.405 < 0.72 - 0.05 = 0.67).
+    // Decoy must NOT anchor min_t / min_c, so leader keeps S=1, C=1, final=0.72.
+    const leaderEv = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 101,
+      campaign_id: "testnet-cxr-002",
+      round_ordinal: 2,
+      status: "completed",
+      seed_block: 8551000,
+      manifest_hash: "sha256:def",
+      labels: ["tuberculosis"],
+      prediction_decimals: 3,
+      overtake_epsilon: 0.05,
+      min_overtake_pauroc_gain: 0.025,
+      scoring_rule: baseScoringRule,
+      items: [
+        { opaque_item_id: "i1", item_index: 0, labels: { tuberculosis: true } },
+        {
+          opaque_item_id: "i2",
+          item_index: 1,
+          labels: { tuberculosis: false },
+        },
+      ],
+      entries: [
+        {
+          entry_id: 1,
+          submission_id: 10,
+          sha256: "sha256:a",
+          hotkey: "5Leader",
+          role: "leader",
+          status: "scored",
+          sandbox_wall_s: 25,
+          cost_usd: 0.017,
+          quality_score: 0.72,
+          predictions: {
+            i1: { tuberculosis: 0.9 },
+            i2: { tuberculosis: 0.1 },
+          },
+        },
+        {
+          entry_id: 2,
+          submission_id: 11,
+          sha256: "sha256:b",
+          hotkey: "5Decoy",
+          role: "challenger",
+          status: "scored",
+          sandbox_wall_s: 1.5,
+          cost_usd: 0.0001,
+          quality_score: 0.405,
+          predictions: {
+            i1: { tuberculosis: 0.6 },
+            i2: { tuberculosis: 0.4 },
+          },
+        },
+      ],
+    });
+
+    expect(leaderEv.scoring_rule.anchor_quality_margin).toBe(0.05);
+    expect(leaderEv.scoring_rule.efficiency_overtake).toEqual({
+      min_speedup_ratio: 2.0,
+      min_cost_reduction_ratio: 2.0,
+      max_quality_drop: 0.003,
+      max_pauroc_drop: 0.003,
+    });
+    const leaderScores = recomputeRoundCompositeScores(leaderEv);
+    expect(leaderScores[1].speed).toBe(1);
+    expect(leaderScores[1].cost).toBe(1);
+    expect(leaderScores[1].finalScore).toBeCloseTo(0.72, 6);
+    expect(leaderScores[2].speed).toBe(1);
+    expect(leaderScores[2].cost).toBe(1);
+    expect(leaderScores[2].finalScore).toBeCloseTo(0.405, 6);
+
+    // Case 2: Vacant crown (no leader) — ref_Q = max(qualified Q) = 0.72,
+    // so Q=0.58 fast CPU challenger is excluded from anchor pool.
+    const vacantEv = parseRoundEvidence({
+      ...leaderEv,
+      round_id: 102,
+      entries: [
+        { ...leaderEv.entries[0], entry_id: 10, role: "challenger" },
+        {
+          ...leaderEv.entries[1],
+          entry_id: 11,
+          role: "challenger",
+          quality_score: 0.58,
+          sandbox_wall_s: 2.0,
+          cost_usd: 0.0002,
+        },
+      ],
+    });
+    const vacantScores = recomputeRoundCompositeScores(vacantEv);
+    expect(vacantScores[10].speed).toBe(1);
+    expect(vacantScores[10].cost).toBe(1);
+    expect(vacantScores[10].finalScore).toBeCloseTo(0.72, 6);
+
+    const summary = buildRoundAuditSummary(leaderEv);
+    expect(summary.scoring_rule.require_non_regressing_quality).toBe(true);
+    expect(summary.scoring_rule.anchor_quality_margin).toBe(0.05);
+    expect(summary.scoring_rule.efficiency_overtake).toEqual(
+      baseScoringRule.efficiency_overtake
+    );
+    const md = formatRoundAuditMarkdown(summary);
+    expect(md).toContain("anchor margin=0.05");
+    expect(md).toContain("non-regressing Q");
+    expect(md).toContain("efficiency overtake>=2x speed/2x cost");
+
+    // Small non-zero anchor margins (e.g. 0.004) must remain visibly non-zero in Markdown.
+    const smallMarginEv = parseRoundEvidence({
+      ...leaderEv,
+      scoring_rule: { ...baseScoringRule, anchor_quality_margin: 0.004 },
+    });
+    expect(
+      formatRoundAuditMarkdown(buildRoundAuditSummary(smallMarginEv))
+    ).toContain("anchor margin=0.004");
   });
 });
