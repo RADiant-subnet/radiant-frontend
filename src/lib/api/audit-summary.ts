@@ -493,7 +493,9 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
       `Δ${aucMetricLabel}>=-${eo.max_pauroc_drop}`,
     ];
     if (eo.max_label_pauroc_drop !== undefined) {
-      dropParts.push(`per-label Δ${aucMetricLabel}>=-${eo.max_label_pauroc_drop}`);
+      dropParts.push(
+        `per-label Δ${aucMetricLabel}>=-${eo.max_label_pauroc_drop}`
+      );
     }
     if (eo.max_label_q_drop !== undefined) {
       dropParts.push(`per-label Δq>=-${eo.max_label_q_drop}`);
