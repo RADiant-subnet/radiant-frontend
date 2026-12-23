@@ -139,7 +139,16 @@ export function CampaignMetadata({
                       ? " · non-regressing Q"
                       : ""}
                   {rule.efficiency_overtake
-                    ? ` or ≥${rule.efficiency_overtake.min_speedup_ratio}× speed / ≥${rule.efficiency_overtake.min_cost_reduction_ratio}× cost (ΔQ ≥ -${rule.efficiency_overtake.max_quality_drop}, Δ${aucMetricLabel} ≥ -${rule.efficiency_overtake.max_pauroc_drop})`
+                    ? ` or ≥${rule.efficiency_overtake.min_speedup_ratio}× speed / ≥${rule.efficiency_overtake.min_cost_reduction_ratio}× cost (ΔQ ≥ -${rule.efficiency_overtake.max_quality_drop}, Δ${aucMetricLabel} ≥ -${rule.efficiency_overtake.max_pauroc_drop}${
+                        rule.efficiency_overtake.max_label_pauroc_drop !==
+                        undefined
+                          ? `, per-label Δ${aucMetricLabel} ≥ -${rule.efficiency_overtake.max_label_pauroc_drop}`
+                          : ""
+                      }${
+                        rule.efficiency_overtake.max_label_q_drop !== undefined
+                          ? `, per-label Δq ≥ -${rule.efficiency_overtake.max_label_q_drop}`
+                          : ""
+                      })`
                     : ""}
                   {minCrownQ !== null
                     ? ` · min crown Q ≥ ${formatQualityFloor(minCrownQ)}`

@@ -2074,7 +2074,7 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
       metric_aggregation: "geometric",
       label_aggregation: "geometric",
       efficiency_scaling: "log_ratio",
-      overtake_epsilon: 0.05,
+      overtake_epsilon: 0.03,
       min_overtake_pauroc_gain: 0.025,
       require_non_regressing_quality: true,
       anchor_quality_margin: 0.05,
@@ -2083,9 +2083,11 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
         min_cost_reduction_ratio: 2.0,
         max_quality_drop: 0.003,
         max_pauroc_drop: 0.003,
+        max_label_pauroc_drop: 0.005,
+        max_label_q_drop: 0.015,
       },
       min_crown_quality: 0.4,
-      weights: { quality: 0.85, speed: 0.075, cost: 0.075 },
+      weights: { quality: 0.9, speed: 0.05, cost: 0.05 },
     };
 
     // Case 1: Active leader (Q=0.72) + fast low-Q decoy (Q=0.405 < 0.72 - 0.05 = 0.67).
@@ -2151,6 +2153,8 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
       min_cost_reduction_ratio: 2.0,
       max_quality_drop: 0.003,
       max_pauroc_drop: 0.003,
+      max_label_pauroc_drop: 0.005,
+      max_label_q_drop: 0.015,
     });
     const leaderScores = recomputeRoundCompositeScores(leaderEv);
     expect(leaderScores[1].speed).toBe(1);
@@ -2192,6 +2196,17 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(md).toContain("anchor margin=0.05");
     expect(md).toContain("non-regressing Q");
     expect(md).toContain("efficiency overtake>=2x speed/2x cost");
+    expect(md).toContain("per-label ΔAUROC>=-0.005");
+    expect(md).toContain("per-label Δq>=-0.015");
+
+    // Fallback: when top-level min_overtake_pauroc_gain is omitted on evidence, inherit from scoring_rule.
+    const noTopGainEv = parseRoundEvidence({
+      ...leaderEv,
+      min_overtake_pauroc_gain: undefined,
+    });
+    expect(
+      buildRoundAuditSummary(noTopGainEv).scoring_rule.min_overtake_pauroc_gain
+    ).toBe(0.025);
 
     // Small non-zero anchor margins (e.g. 0.004) must remain visibly non-zero in Markdown.
     const smallMarginEv = parseRoundEvidence({
