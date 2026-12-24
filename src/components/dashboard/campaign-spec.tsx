@@ -338,6 +338,9 @@ export function CampaignMetadata({
         <GridTile label="Data pool">
           <span className="text-secondary">
             {manifest.data_pool.source} · {manifest.data_pool.api_version}
+            {manifest.data_pool.positive_certainty.length > 0
+              ? ` · positive: ${manifest.data_pool.positive_certainty.join(", ")}`
+              : ""}
           </span>
         </GridTile>
         <GridTile label="Manifest format">
