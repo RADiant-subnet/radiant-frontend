@@ -2195,10 +2195,68 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     );
     const md = formatRoundAuditMarkdown(summary);
     expect(md).toContain("anchor margin=0.05");
+    expect(md).toContain("overtake ε=+5.00%");
+    expect(md).toContain("min ΔAUROC>=+0.025");
     expect(md).toContain("non-regressing Q");
     expect(md).toContain("efficiency overtake>=2x speed/2x cost");
     expect(md).toContain("per-label ΔAUROC>=-0.005");
     expect(md).toContain("per-label Δq>=-0.015");
+
+    // P1-3 parity: a fast spoiler within anchor_quality_margin that fails a per-label
+    // efficiency_overtake drop guard must NOT anchor min_t / min_c against an active leader.
+    const spoilerEv = parseRoundEvidence({
+      ...leaderEv,
+      round_id: 103,
+      labels: ["fibrosis", "tuberculosis"],
+      scoring_rule: { ...baseScoringRule, anchor_quality_margin: 0.003 },
+      entries: [
+        {
+          ...leaderEv.entries[0],
+          entry_id: 20,
+          submission_id: 20,
+          role: "leader",
+          sandbox_wall_s: 20,
+          cost_usd: 0.015,
+          quality_score: 0.7,
+          per_label_metrics: {
+            fibrosis: { included: true, auroc: 0.85, q: 0.7 },
+            tuberculosis: { included: true, auroc: 0.85, q: 0.7 },
+          },
+        },
+        {
+          ...leaderEv.entries[1],
+          entry_id: 21,
+          submission_id: 21,
+          role: "challenger",
+          sandbox_wall_s: 10,
+          cost_usd: 0.0075,
+          quality_score: 0.7,
+          per_label_metrics: {
+            fibrosis: { included: true, auroc: 0.85, q: 0.7 },
+            tuberculosis: { included: true, auroc: 0.85, q: 0.7 },
+          },
+        },
+        {
+          ...leaderEv.entries[1],
+          entry_id: 22,
+          submission_id: 22,
+          role: "challenger",
+          sandbox_wall_s: 0.5,
+          cost_usd: 0.0001,
+          quality_score: 0.6971,
+          per_label_metrics: {
+            fibrosis: { included: true, auroc: 0.855, q: 0.7 },
+            tuberculosis: { included: true, auroc: 0.84, q: 0.694 },
+          },
+        },
+      ],
+    });
+    const spoilerScores = recomputeRoundCompositeScores(spoilerEv);
+    expect(spoilerScores[21].speed).toBe(1);
+    expect(spoilerScores[21].cost).toBe(1);
+    expect(spoilerScores[21].finalScore).toBeGreaterThan(
+      spoilerScores[20].finalScore * 1.03
+    );
 
     // Fallback: when top-level min_overtake_pauroc_gain is omitted on evidence, inherit from scoring_rule.
     const noTopGainEv = parseRoundEvidence({

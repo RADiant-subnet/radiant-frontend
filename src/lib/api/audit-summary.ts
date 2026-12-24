@@ -482,6 +482,20 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
       `anchor margin=${formatAnchorMargin(sr.anchor_quality_margin)}`
     );
   }
+  if (Number.isFinite(sr.overtake_epsilon) && sr.overtake_epsilon > 0) {
+    ruleParts.push(
+      `overtake ε=+${formatAnchorMargin(sr.overtake_epsilon * 100)}%`
+    );
+  }
+  if (
+    sr.min_overtake_pauroc_gain !== null &&
+    sr.min_overtake_pauroc_gain > 0
+  ) {
+    const aucMetricLabel = sr.max_fpr < 1 ? "pAUROC" : "AUROC";
+    ruleParts.push(
+      `min Δ${aucMetricLabel}>=+${formatAnchorMargin(sr.min_overtake_pauroc_gain)}`
+    );
+  }
   if (sr.require_non_regressing_quality) {
     ruleParts.push("non-regressing Q");
   }

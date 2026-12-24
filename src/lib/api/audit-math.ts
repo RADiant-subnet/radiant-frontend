@@ -552,6 +552,146 @@ export type RecomputedCompositeScore = {
   finalScore: number;
 };
 
+function entryAurocStats(entry: RoundEvidenceEntry): {
+  meanAuroc: number | null;
+  labelAurocs: Record<string, number> | null;
+  labelQualities: Record<string, number> | null;
+} {
+  const plm = entry.per_label_metrics;
+  if (!plm) {
+    return { meanAuroc: null, labelAurocs: null, labelQualities: null };
+  }
+  let wSum = 0;
+  let vSum = 0;
+  const labelAurocs: Record<string, number> = {};
+  const labelQualities: Record<string, number> = {};
+  for (const [label, rec] of Object.entries(plm)) {
+    if (!rec || !rec.included) continue;
+    const rawAuc =
+      typeof rec.auroc === "number"
+        ? rec.auroc
+        : rec.metric === "auroc" && typeof rec.raw_metric === "number"
+          ? rec.raw_metric
+          : null;
+    if (rawAuc !== null && Number.isFinite(rawAuc)) {
+      labelAurocs[label] = rawAuc;
+      const w =
+        typeof rec.weight === "number" &&
+        Number.isFinite(rec.weight) &&
+        rec.weight > 0
+          ? rec.weight
+          : 1.0;
+      vSum += w * rawAuc;
+      wSum += w;
+    }
+    if (typeof rec.q === "number" && Number.isFinite(rec.q)) {
+      labelQualities[label] = rec.q;
+    }
+  }
+  return {
+    meanAuroc: wSum > 0 ? vSum / wSum : null,
+    labelAurocs: Object.keys(labelAurocs).length > 0 ? labelAurocs : null,
+    labelQualities:
+      Object.keys(labelQualities).length > 0 ? labelQualities : null,
+  };
+}
+
+function passesOvertakeGateForAnchor(
+  candidate: RoundEvidenceEntry,
+  leader: RoundEvidenceEntry,
+  candidateQuality: number,
+  leaderQuality: number,
+  minPaurocGain: number,
+  requireNonRegressingQ: boolean,
+  efficiencyOvertake: RoundEvidence["scoring_rule"]["efficiency_overtake"]
+): boolean {
+  const enforcePaurocGain = minPaurocGain > 0;
+  if (!enforcePaurocGain && !requireNonRegressingQ) return true;
+
+  const lStats = entryAurocStats(leader);
+  const cStats = entryAurocStats(candidate);
+  const deltaAuroc =
+    cStats.meanAuroc !== null && lStats.meanAuroc !== null
+      ? cStats.meanAuroc - lStats.meanAuroc
+      : null;
+
+  // Path 1: Clinical Upgrade (fail-closed if meanAuroc is missing when required).
+  const qOk =
+    !requireNonRegressingQ || candidateQuality >= leaderQuality - 1e-9;
+  const paurocOk =
+    !enforcePaurocGain ||
+    (deltaAuroc !== null &&
+      deltaAuroc > 0 &&
+      deltaAuroc >= minPaurocGain - 1e-9);
+  if (qOk && paurocOk) return true;
+
+  // Path 2: Quantization / Inference Efficiency Upgrade (when configured).
+  if (efficiencyOvertake) {
+    const minSpeedup = efficiencyOvertake.min_speedup_ratio;
+    const minCostRed = efficiencyOvertake.min_cost_reduction_ratio;
+    const maxQDrop = Math.max(0, efficiencyOvertake.max_quality_drop ?? 0);
+    const maxPaurocDrop = Math.max(0, efficiencyOvertake.max_pauroc_drop ?? 0);
+    const hasAnyAuroc =
+      enforcePaurocGain ||
+      lStats.meanAuroc !== null ||
+      cStats.meanAuroc !== null;
+    const effQOk = candidateQuality >= leaderQuality - maxQDrop - 1e-9;
+    const effPaurocOk =
+      (deltaAuroc === null && !hasAnyAuroc) ||
+      (deltaAuroc !== null && deltaAuroc >= -maxPaurocDrop - 1e-9);
+
+    let effLblQOk = true;
+    if (typeof efficiencyOvertake.max_label_q_drop === "number") {
+      const maxLblQDrop = Math.max(0, efficiencyOvertake.max_label_q_drop);
+      const lQs = lStats.labelQualities;
+      const cQs = cStats.labelQualities;
+      if (!lQs || !cQs) {
+        effLblQOk = false;
+      } else {
+        effLblQOk = Object.entries(lQs).every(
+          ([lbl, lq]) =>
+            typeof cQs[lbl] === "number" &&
+            cQs[lbl] >= lq - maxLblQDrop - 1e-9
+        );
+      }
+    }
+
+    let effLblPaurocOk = true;
+    if (typeof efficiencyOvertake.max_label_pauroc_drop === "number") {
+      const maxLblPaurocDrop = Math.max(
+        0,
+        efficiencyOvertake.max_label_pauroc_drop
+      );
+      const lAucs = lStats.labelAurocs;
+      const cAucs = cStats.labelAurocs;
+      if (lAucs === null && cAucs === null && !hasAnyAuroc) {
+        effLblPaurocOk = true;
+      } else if (!lAucs || !cAucs) {
+        effLblPaurocOk = false;
+      } else {
+        effLblPaurocOk = Object.entries(lAucs).every(
+          ([lbl, lauc]) =>
+            typeof cAucs[lbl] === "number" &&
+            cAucs[lbl] >= lauc - maxLblPaurocDrop - 1e-9
+        );
+      }
+    }
+
+    if (effQOk && effPaurocOk && effLblQOk && effLblPaurocOk) {
+      const lWall = leader.sandbox_wall_s ?? 0;
+      const cWall = candidate.sandbox_wall_s ?? 0;
+      const lCost = leader.cost_usd ?? 0;
+      const cCost = candidate.cost_usd ?? 0;
+      const speedupOk =
+        lWall > 0 && cWall > 0 && cWall <= lWall / minSpeedup + 1e-9;
+      const costOk =
+        lCost > 0 && cCost > 0 && cCost <= lCost / minCostRed + 1e-9;
+      if (speedupOk || costOk) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Mirror `round/score.py:score_round_entries` for a settled round's evidence,
  * supporting both `v1` and quality-gated `v2` as well as `linear` and
@@ -577,6 +717,12 @@ export function recomputeRoundCompositeScores(
     Number.isFinite(rule.anchor_quality_margin)
       ? Math.max(0, Math.min(1, rule.anchor_quality_margin))
       : null;
+  const minPaurocGain =
+    typeof rule.min_overtake_pauroc_gain === "number" &&
+    Number.isFinite(rule.min_overtake_pauroc_gain)
+      ? Math.max(0, rule.min_overtake_pauroc_gain)
+      : 0;
+  const reqNonReg = Boolean(rule.require_non_regressing_quality);
   const wq = rule.weights.quality;
   const ws = rule.weights.speed;
   const wc = rule.weights.cost;
@@ -598,9 +744,27 @@ export function recomputeRoundCompositeScores(
           ? qualityOf(leaderQEntry)
           : Math.max(...qualified.map((e) => qualityOf(e)));
       const anchorFloor = Math.max(minCrownQ, refQ - anchorMargin);
-      const competitive = qualified.filter(
+      let competitive = qualified.filter(
         (e) => qualityOf(e) >= anchorFloor - 1e-12
       );
+      // P1-3 anti-spoiler parity with round/score.py: exclude overtake-ineligible
+      // challengers from anchoring round-wide min_t/min_c against an active leader.
+      if (leaderQEntry !== undefined && (minPaurocGain > 0 || reqNonReg)) {
+        const leaderQ = qualityOf(leaderQEntry);
+        competitive = competitive.filter(
+          (e) =>
+            e.role === "leader" ||
+            passesOvertakeGateForAnchor(
+              e,
+              leaderQEntry,
+              qualityOf(e),
+              leaderQ,
+              minPaurocGain,
+              reqNonReg,
+              rule.efficiency_overtake
+            )
+        );
+      }
       anchorPool = competitive.length > 0 ? competitive : qualified;
     } else {
       anchorPool = qualified.length > 0 ? qualified : survivors;

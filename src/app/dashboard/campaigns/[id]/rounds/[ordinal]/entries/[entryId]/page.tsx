@@ -14,6 +14,7 @@ import {
 import { SectionUnavailable } from "@/components/dashboard/section-unavailable";
 import { EntryStatusChip } from "@/components/dashboard/status-chip";
 import {
+  getCampaign,
   getInfo,
   getRoundByOrdinal,
   getRoundEntryReport,
@@ -75,9 +76,13 @@ async function ReportSections({
     );
   }
 
-  const info = await getInfo().catch(() => null);
+  const [info, campaign] = await Promise.all([
+    getInfo().catch(() => null),
+    getCampaign(campaignId).catch(() => null),
+  ]);
   const network = info?.network ?? "test";
   const netuid = info?.netuid ?? 706;
+  const qualityWeight = campaign?.manifest.scoring_rule.weights.quality ?? null;
 
   return (
     <div className="space-y-7">
@@ -127,7 +132,7 @@ async function ReportSections({
         </header>
       </div>
 
-      <EntryReportStats report={report} />
+      <EntryReportStats report={report} qualityWeight={qualityWeight} />
       <EntryQualityBreakdown report={report} />
       <EntryPerLabelTable report={report} />
       <EntryExecutionPanel report={report} />
