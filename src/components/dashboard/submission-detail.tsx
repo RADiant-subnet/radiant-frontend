@@ -125,7 +125,7 @@ export function SubmissionStats({ record }: { record: SubmissionRecord }) {
       ? `Quality Q = ${formatScore(latestRound.quality_score)}`
       : record.state === "rejected"
         ? "Rejected at gate"
-        : record.state === "duplicate"
+        : record.state === "rejected_duplicate" || record.state === "duplicate"
           ? "Duplicate submission"
           : record.state === "infra_failed"
             ? "Infra failure (retryable)"

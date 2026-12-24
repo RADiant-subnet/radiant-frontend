@@ -8,7 +8,20 @@ import {
 } from "@/lib/api/format";
 import type { RoundEntryReport } from "@/lib/api/types";
 
-export function EntryReportStats({ report }: { report: RoundEntryReport }) {
+export function EntryReportStats({
+  report,
+  qualityWeight,
+}: {
+  report: RoundEntryReport;
+  qualityWeight?: number | null;
+}) {
+  const qualityWeightHint =
+    typeof qualityWeight === "number" &&
+    Number.isFinite(qualityWeight) &&
+    qualityWeight > 0
+      ? `${Math.round(qualityWeight * 100)}% composite weight`
+      : "Composite quality";
+
   return (
     <StatStrip
       label="Entry score summary"
@@ -44,7 +57,7 @@ export function EntryReportStats({ report }: { report: RoundEntryReport }) {
               : "—"}
           </span>
         }
-        hint="70% composite weight"
+        hint={qualityWeightHint}
       />
       <StatTile
         icon={Clock}
