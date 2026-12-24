@@ -658,10 +658,10 @@ export function recomputeRoundCompositeScores(
     out[entry.entry_id] = {
       entryId: entry.entry_id,
       submissionId: entry.submission_id,
-      quality: Number(q.toFixed(6)),
-      speed: Number(s.toFixed(6)),
-      cost: Number(c.toFixed(6)),
-      finalScore: Number(finalScore.toFixed(6)),
+      quality: roundHalfToEven(q, 6),
+      speed: roundHalfToEven(s, 6),
+      cost: roundHalfToEven(c, 6),
+      finalScore: roundHalfToEven(finalScore, 6),
     };
   }
   return out;
@@ -684,23 +684,75 @@ export type EntryAuditResult = {
   labels: Record<string, LabelAuditResult>;
 };
 
-function roundHalfToEven(value: number, decimals: number): number {
-  if (!Number.isFinite(value) || decimals > 15) return value;
-  const factor = 10 ** decimals;
-  if (!Number.isFinite(factor)) return value;
-  const scaled = value * factor;
-  if (!Number.isFinite(scaled)) return value;
-  const floored = Math.floor(scaled);
-  const diff = scaled - floored;
-  let rounded: number;
-  if (diff > 0.5) {
-    rounded = floored + 1;
-  } else if (diff < 0.5) {
-    rounded = floored;
-  } else {
-    rounded = floored % 2 === 0 ? floored : floored + 1;
+const _f64Buf = new ArrayBuffer(8);
+const _f64View = new DataView(_f64Buf);
+const _BIG_ZERO = BigInt(0);
+const _BIG_ONE = BigInt(1);
+const _BIG_TEN = BigInt(10);
+const _BIG_32 = BigInt(32);
+
+/**
+ * Exact IEEE-754 round-half-to-even matching Python's built-in `round(x, decimals)`.
+ * Uses exact binary64 mantissa/exponent BigInt arithmetic so intermediate scaling
+ * (`x * 10^d`) never introduces double-rounding drift at decimal midpoints.
+ */
+export function roundHalfToEven(value: number, decimals: number): number {
+  if (
+    !Number.isFinite(value) ||
+    !Number.isInteger(decimals) ||
+    value === 0 ||
+    decimals > 15 ||
+    decimals < -15
+  ) {
+    return value;
   }
-  return rounded / factor;
+  const neg = value < 0;
+  const abs = neg ? -value : value;
+  if (abs >= 1e16) return value;
+
+  _f64View.setFloat64(0, abs, false);
+  const hi = _f64View.getUint32(0, false);
+  const lo = _f64View.getUint32(4, false);
+  const expBits = (hi >>> 20) & 0x7ff;
+  const mantHi = hi & 0xfffff;
+
+  let m: bigint;
+  let e: number;
+  if (expBits === 0) {
+    m = (BigInt(mantHi) << _BIG_32) | BigInt(lo);
+    e = -1074;
+  } else {
+    m = (BigInt(mantHi | 0x100000) << _BIG_32) | BigInt(lo);
+    e = expBits - 1075;
+  }
+
+  let num = m;
+  let den = _BIG_ONE;
+  if (decimals >= 0) {
+    num *= _BIG_TEN ** BigInt(decimals);
+  } else {
+    den *= _BIG_TEN ** BigInt(-decimals);
+  }
+  if (e >= 0) {
+    num <<= BigInt(e);
+  } else {
+    den <<= BigInt(-e);
+  }
+
+  const q = num / den;
+  const r = num % den;
+  const twiceR = r << _BIG_ONE;
+  const rounded =
+    twiceR > den || (twiceR === den && (q & _BIG_ONE) === _BIG_ONE)
+      ? q + _BIG_ONE
+      : q;
+
+  if (rounded === _BIG_ZERO) return 0;
+  const res =
+    decimals >= 0
+      ? Number(`${rounded.toString()}e-${decimals}`)
+      : Number(`${rounded.toString()}e${-decimals}`);
+  return neg ? -res : res;
 }
 
 export function auditRoundEntry(
@@ -977,7 +1029,7 @@ export function auditRoundEntry(
     }
   }
   const recomputedQuality =
-    rawQuality !== null ? Number(rawQuality.toFixed(6)) : null;
+    rawQuality !== null ? roundHalfToEven(rawQuality, 6) : null;
   const reportedQuality = entry.quality_score;
   const qualityDelta =
     recomputedQuality !== null && reportedQuality !== null

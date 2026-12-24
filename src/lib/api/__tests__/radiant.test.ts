@@ -7,6 +7,7 @@ import {
   efficiencyScore,
   qualityCurve,
   recomputeRoundCompositeScores,
+  roundHalfToEven,
 } from "@/lib/api/audit-math";
 import {
   buildRoundAuditSummary,
@@ -2216,5 +2217,97 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     expect(
       formatRoundAuditMarkdown(buildRoundAuditSummary(smallMarginEv))
     ).toContain("anchor margin=0.004");
+  });
+
+  it("uses Python banker's rounding (round-half-to-even) at 6-decimal midpoints", () => {
+    // 5 / 128 = 0.0390625 is an exact IEEE-754 6-decimal midpoint:
+    // Python round(0.0390625, 6) == 0.039062, whereas JS toFixed(6) produces 0.039063
+    // (a 1e-6 discrepancy that previously triggered false verified=false alerts).
+    expect(roundHalfToEven(0.0390625, 6)).toBe(0.039062);
+    expect(roundHalfToEven(0.0390635, 6)).toBe(0.039064);
+    // Double-rounding traps where naive (value * 10**d) shifts an exact binary64 value onto .5:
+    expect(roundHalfToEven(0.2005, 3)).toBe(0.201);
+    expect(roundHalfToEven(0.9332234999999999, 6)).toBe(0.933223);
+
+    // Construct an exact AUROC-only round where rawQuality = 0.0390625:
+    // curve: chance=0.5, knee=1.0, knee_value=1.0, lower_curvature=1.0 => q = (auroc - 0.5) / 0.5
+    // With 16 pos, 16 neg (256 pairs), 133 concordant pairs => auroc = 133/256 = 0.51953125
+    // => rawQuality = (133/256 - 0.5) / 0.5 = 5 / 128 = 0.0390625 exactly.
+    const items = [];
+    const preds: Record<string, Record<string, number>> = {};
+    // 16 positives & 16 negatives: give 8 positives score 0.9, 8 positives score 0.1;
+    // give 5 negatives score 0.5 (below high pos, above low pos -> 8*5=40 concordant)
+    // wait: simpler exact count: put all 16 negs at 0.5; put 8 pos at 0.9 (128 concordant),
+    // 1 pos at 0.5 (8 half-ties = +4? wait 128+5=133). Instead: 16 negs with scores 0.01..0.16,
+    // 8 pos at 0.90 (8*16=128), 1 pos at 0.055 (beats 5 negs: 0.01..0.05 -> +5 = 133), 7 pos at 0.001 (0).
+    for (let i = 0; i < 16; i++) {
+      const id = `n${i}`;
+      items.push({ opaque_item_id: id, labels: { tuberculosis: 0 } });
+      preds[id] = { tuberculosis: Number(((i + 1) * 0.01).toFixed(3)) };
+    }
+    for (let i = 0; i < 16; i++) {
+      const id = `p${i}`;
+      items.push({ opaque_item_id: id, labels: { tuberculosis: 1 } });
+      const score = i < 8 ? 0.9 : i === 8 ? 0.055 : 0.001;
+      preds[id] = { tuberculosis: score };
+    }
+
+    const ev = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 276,
+      round_ordinal: 1,
+      campaign_id: "midpoint-test",
+      status: "completed",
+      seed_block: 1000,
+      manifest_hash: "sha256:" + "0".repeat(64),
+      labels: ["tuberculosis"],
+      eligible_labels: ["tuberculosis"],
+      skipped_labels: [],
+      prediction_decimals: 3,
+      scoring_rule: {
+        name: "weighted_quality_speed_cost_v2",
+        metric: "auroc",
+        weights: { quality: 0.9, speed: 0.05, cost: 0.05 },
+        overtake_epsilon: 0.03,
+        label_weights: { tuberculosis: 1.0 },
+        curve: {
+          chance: 0.5,
+          knee: 1.0,
+          knee_value: 1.0,
+          lower_curvature: 1.0,
+          curvature: 1.0,
+        },
+      },
+      items,
+      entries: [
+        {
+          entry_id: 1,
+          submission_id: 10,
+          hotkey: "5Test",
+          role: "challenger",
+          status: "scored",
+          sandbox_wall_s: 10,
+          cost_usd: 0.01,
+          quality_score: 0.039062,
+          speed_score: 1.0,
+          cost_score: 1.0,
+          final_score: 0.039062,
+          failed_items: 0,
+          per_label_metrics: {},
+          predictions: preds,
+        },
+      ],
+    });
+
+    const audited = auditRoundEntry(ev, ev.entries[0]);
+    expect(audited.recomputedQuality).toBe(0.039062);
+    expect(audited.qualityDelta).toBe(0);
+
+    const composite = recomputeRoundCompositeScores(ev);
+    expect(composite[1].quality).toBe(0.039062);
+    expect(composite[1].finalScore).toBe(0.039062);
+
+    const summary = buildRoundAuditSummary(ev);
+    expect(summary.entries[0].verified).toBe(true);
   });
 });
