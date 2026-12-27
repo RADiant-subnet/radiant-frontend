@@ -2535,5 +2535,31 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
       "min ΔpAUROC>=+0.05 (capped at 70% error reduction, Δ>0)"
     );
     expect(md).toContain("Path-1 Q>leader.Q (quality-only)");
+
+    // 5. Fractional error-reduction percentages (e.g. 0.004 -> 0.4%) must not round to 0%,
+    //    and quality-only display must require v2 + min_overtake_pauroc_gain > 0.
+    const fractionalEv = parseRoundEvidence({
+      ...nearMissEv,
+      scoring_rule: { ...baseRule, min_overtake_error_reduction: 0.004 },
+    });
+    expect(
+      formatRoundAuditMarkdown(buildRoundAuditSummary(fractionalEv))
+    ).toContain("min ΔpAUROC>=+0.05 (capped at 0.4% error reduction, Δ>0)");
+
+    const noGainQualityOnlyEv = parseRoundEvidence({
+      ...nearMissEv,
+      min_overtake_pauroc_gain: undefined,
+      scoring_rule: {
+        ...baseRule,
+        min_overtake_pauroc_gain: 0,
+        clinical_overtake_quality_only: true,
+        require_non_regressing_quality: true,
+      },
+    });
+    const noGainMd = formatRoundAuditMarkdown(
+      buildRoundAuditSummary(noGainQualityOnlyEv)
+    );
+    expect(noGainMd).not.toContain("Path-1 Q>leader.Q (quality-only)");
+    expect(noGainMd).toContain("non-regressing Q");
   });
 });

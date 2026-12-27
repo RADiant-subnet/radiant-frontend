@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/format";
 import {
   formatAnchorMargin,
+  formatCompactPercent,
   formatQualityFloor,
   formatWeightPercent,
   isQualityGatedScoringRule,
@@ -133,10 +134,10 @@ export function CampaignMetadata({
                     ? ` · Δ${aucMetricLabel} ${
                         rule.min_overtake_error_reduction !== undefined &&
                         rule.min_overtake_error_reduction > 0
-                          ? `> 0, ≥ min(+${rule.min_overtake_pauroc_gain}, ${Math.round(rule.min_overtake_error_reduction * 100)}% error reduction)`
+                          ? `> 0, ≥ min(+${rule.min_overtake_pauroc_gain}, ${formatCompactPercent(rule.min_overtake_error_reduction)} error reduction)`
                           : `≥ +${rule.min_overtake_pauroc_gain}`
                       }${
-                        rule.clinical_overtake_quality_only
+                        qualityGated && rule.clinical_overtake_quality_only
                           ? " & Q > leader.Q (quality-only)"
                           : rule.require_non_regressing_quality
                             ? " & non-regressing Q"

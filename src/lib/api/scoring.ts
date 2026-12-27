@@ -43,6 +43,21 @@ export function formatWeightPercent(weight: number): string {
 }
 
 /**
+ * Format a ratio in `(0, 1]` as a compact percentage without rounding small
+ * positive values (e.g. `0.004` -> `"0.4%"`, `0.0004` -> `"0.04%"`) down to `"0%"`,
+ * while keeping whole percentages compact (`0.7` -> `"70%"`).
+ */
+export function formatCompactPercent(ratio: number): string {
+  if (!Number.isFinite(ratio)) return "—";
+  const pct = ratio * 100;
+  if (Math.abs(pct - Math.round(pct)) < 1e-6) {
+    return `${Math.round(pct)}%`;
+  }
+  const fixed = Number(pct.toFixed(4));
+  return `${fixed > 0 ? fixed : Number(pct.toPrecision(2))}%`;
+}
+
+/**
  * Format an `anchor_quality_margin` cleanly without rounding small non-zero
  * margins (e.g. `0.004`) to `"0.00"`, while keeping standard values like
  * `0.05` readable as `"0.05"`.

@@ -12,7 +12,7 @@ import {
   formatSeconds,
   formatUsd,
 } from "@/lib/api/format";
-import { formatAnchorMargin } from "@/lib/api/scoring";
+import { formatAnchorMargin, formatCompactPercent } from "@/lib/api/scoring";
 import type {
   EfficiencyOvertakeRule,
   RoundEvidence,
@@ -498,17 +498,20 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
       `overtake ε=+${formatAnchorMargin(sr.overtake_epsilon * 100)}%`
     );
   }
-  if (sr.min_overtake_pauroc_gain !== null && sr.min_overtake_pauroc_gain > 0) {
+  const isV2 = sr.name === "weighted_quality_speed_cost_v2";
+  const hasPositivePaurocGain =
+    sr.min_overtake_pauroc_gain !== null && sr.min_overtake_pauroc_gain > 0;
+  if (hasPositivePaurocGain && sr.min_overtake_pauroc_gain !== null) {
     const aucMetricLabel = sr.max_fpr < 1 ? "pAUROC" : "AUROC";
     const capSuffix =
       sr.min_overtake_error_reduction !== null
-        ? ` (capped at ${Math.round(sr.min_overtake_error_reduction * 100)}% error reduction, Δ>0)`
+        ? ` (capped at ${formatCompactPercent(sr.min_overtake_error_reduction)} error reduction, Δ>0)`
         : "";
     ruleParts.push(
       `min Δ${aucMetricLabel}>=+${formatAnchorMargin(sr.min_overtake_pauroc_gain)}${capSuffix}`
     );
   }
-  if (sr.clinical_overtake_quality_only) {
+  if (isV2 && hasPositivePaurocGain && sr.clinical_overtake_quality_only) {
     ruleParts.push("Path-1 Q>leader.Q (quality-only)");
   } else if (sr.require_non_regressing_quality) {
     ruleParts.push("non-regressing Q");
