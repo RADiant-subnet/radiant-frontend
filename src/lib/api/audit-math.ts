@@ -602,6 +602,8 @@ function passesOvertakeGateForAnchor(
   candidateQuality: number,
   leaderQuality: number,
   minPaurocGain: number,
+  minErrorReduction: number | null,
+  clinicalQualityOnly: boolean,
   requireNonRegressingQ: boolean,
   efficiencyOvertake: RoundEvidence["scoring_rule"]["efficiency_overtake"]
 ): boolean {
@@ -615,14 +617,30 @@ function passesOvertakeGateForAnchor(
       ? cStats.meanAuroc - lStats.meanAuroc
       : null;
 
+  let effectivePaurocGain = minPaurocGain;
+  if (
+    enforcePaurocGain &&
+    minErrorReduction !== null &&
+    minErrorReduction > 0 &&
+    lStats.meanAuroc !== null
+  ) {
+    const errRed = Math.max(0, Math.min(1, minErrorReduction));
+    const headroom = Math.max(0, 1 - lStats.meanAuroc);
+    effectivePaurocGain = Math.min(minPaurocGain, errRed * headroom);
+  }
+
   // Path 1: Clinical Upgrade (fail-closed if meanAuroc is missing when required).
-  const qOk =
-    !requireNonRegressingQ || candidateQuality >= leaderQuality - 1e-9;
+  // When clinicalQualityOnly is enabled, require strict Q > leader.Q here so an
+  // equal-Q candidate falls through to Path 2 (and cannot spoil anchorPool).
+  const clinicalQOnly = clinicalQualityOnly && enforcePaurocGain;
+  const qOk = clinicalQOnly
+    ? candidateQuality > leaderQuality + 1e-9
+    : !requireNonRegressingQ || candidateQuality >= leaderQuality - 1e-9;
   const paurocOk =
     !enforcePaurocGain ||
     (deltaAuroc !== null &&
       deltaAuroc > 0 &&
-      deltaAuroc >= minPaurocGain - 1e-9);
+      deltaAuroc >= effectivePaurocGain - 1e-9);
   if (qOk && paurocOk) return true;
 
   // Path 2: Quantization / Inference Efficiency Upgrade (when configured).
@@ -650,8 +668,7 @@ function passesOvertakeGateForAnchor(
       } else {
         effLblQOk = Object.entries(lQs).every(
           ([lbl, lq]) =>
-            typeof cQs[lbl] === "number" &&
-            cQs[lbl] >= lq - maxLblQDrop - 1e-9
+            typeof cQs[lbl] === "number" && cQs[lbl] >= lq - maxLblQDrop - 1e-9
         );
       }
     }
@@ -722,6 +739,13 @@ export function recomputeRoundCompositeScores(
     Number.isFinite(rule.min_overtake_pauroc_gain)
       ? Math.max(0, rule.min_overtake_pauroc_gain)
       : 0;
+  const minErrRed =
+    typeof rule.min_overtake_error_reduction === "number" &&
+    Number.isFinite(rule.min_overtake_error_reduction) &&
+    rule.min_overtake_error_reduction > 0
+      ? Math.min(1, rule.min_overtake_error_reduction)
+      : null;
+  const clinicalQOnly = isV2 && Boolean(rule.clinical_overtake_quality_only);
   const reqNonReg = Boolean(rule.require_non_regressing_quality);
   const wq = rule.weights.quality;
   const ws = rule.weights.speed;
@@ -760,6 +784,8 @@ export function recomputeRoundCompositeScores(
               qualityOf(e),
               leaderQ,
               minPaurocGain,
+              minErrRed,
+              clinicalQOnly,
               reqNonReg,
               rule.efficiency_overtake
             )

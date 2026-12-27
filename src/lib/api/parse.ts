@@ -192,6 +192,11 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
   const healthyNegWeight = asNullableNumber(obj.healthy_negative_weight);
   const topMaxFpr = asNullableNumber(obj.max_fpr);
   const minOvertakePaurocGain = asNullableNumber(obj.min_overtake_pauroc_gain);
+  const minOvertakeErrorReduction = asNullableNumber(
+    obj.min_overtake_error_reduction
+  );
+  const clinicalOvertakeQualityOnly =
+    obj.clinical_overtake_quality_only === true;
   const requireNonRegressingQuality =
     obj.require_non_regressing_quality === true;
   const anchorQualityMargin = asNullableNumber(obj.anchor_quality_margin);
@@ -248,6 +253,12 @@ function parseScoringRule(raw: unknown): CampaignManifest["scoring_rule"] {
     overtake_epsilon: asNumber(obj.overtake_epsilon, 0.01),
     ...(minOvertakePaurocGain !== null
       ? { min_overtake_pauroc_gain: minOvertakePaurocGain }
+      : {}),
+    ...(minOvertakeErrorReduction !== null && minOvertakeErrorReduction > 0
+      ? { min_overtake_error_reduction: minOvertakeErrorReduction }
+      : {}),
+    ...(clinicalOvertakeQualityOnly
+      ? { clinical_overtake_quality_only: true }
       : {}),
     ...(requireNonRegressingQuality
       ? { require_non_regressing_quality: true }

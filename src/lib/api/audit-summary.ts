@@ -149,6 +149,8 @@ export type RoundAuditSummary = {
     anchor_quality_margin: number | null;
     overtake_epsilon: number;
     min_overtake_pauroc_gain: number | null;
+    min_overtake_error_reduction: number | null;
+    clinical_overtake_quality_only: boolean;
     require_non_regressing_quality: boolean;
     efficiency_overtake: EfficiencyOvertakeRule | null;
     weights: {
@@ -412,6 +414,15 @@ export function buildRoundAuditSummary(
         evidence.min_overtake_pauroc_gain ??
         rule.min_overtake_pauroc_gain ??
         null,
+      min_overtake_error_reduction:
+        typeof rule.min_overtake_error_reduction === "number" &&
+        Number.isFinite(rule.min_overtake_error_reduction) &&
+        rule.min_overtake_error_reduction > 0
+          ? rule.min_overtake_error_reduction
+          : null,
+      clinical_overtake_quality_only: Boolean(
+        rule.clinical_overtake_quality_only
+      ),
       require_non_regressing_quality: Boolean(
         rule.require_non_regressing_quality
       ),
@@ -487,16 +498,19 @@ export function formatRoundAuditMarkdown(summary: RoundAuditSummary): string {
       `overtake ε=+${formatAnchorMargin(sr.overtake_epsilon * 100)}%`
     );
   }
-  if (
-    sr.min_overtake_pauroc_gain !== null &&
-    sr.min_overtake_pauroc_gain > 0
-  ) {
+  if (sr.min_overtake_pauroc_gain !== null && sr.min_overtake_pauroc_gain > 0) {
     const aucMetricLabel = sr.max_fpr < 1 ? "pAUROC" : "AUROC";
+    const capSuffix =
+      sr.min_overtake_error_reduction !== null
+        ? ` (capped at ${Math.round(sr.min_overtake_error_reduction * 100)}% error reduction, Δ>0)`
+        : "";
     ruleParts.push(
-      `min Δ${aucMetricLabel}>=+${formatAnchorMargin(sr.min_overtake_pauroc_gain)}`
+      `min Δ${aucMetricLabel}>=+${formatAnchorMargin(sr.min_overtake_pauroc_gain)}${capSuffix}`
     );
   }
-  if (sr.require_non_regressing_quality) {
+  if (sr.clinical_overtake_quality_only) {
+    ruleParts.push("Path-1 Q>leader.Q (quality-only)");
+  } else if (sr.require_non_regressing_quality) {
     ruleParts.push("non-regressing Q");
   }
   if (sr.efficiency_overtake !== null) {

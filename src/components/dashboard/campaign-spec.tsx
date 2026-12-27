@@ -130,10 +130,17 @@ export function CampaignMetadata({
                   {rule.metric} (overtake ε = {rule.overtake_epsilon}
                   {rule.min_overtake_pauroc_gain !== undefined &&
                   rule.min_overtake_pauroc_gain > 0
-                    ? ` · Δ${aucMetricLabel} ≥ +${rule.min_overtake_pauroc_gain}${
-                        rule.require_non_regressing_quality
-                          ? " & non-regressing Q"
-                          : ""
+                    ? ` · Δ${aucMetricLabel} ${
+                        rule.min_overtake_error_reduction !== undefined &&
+                        rule.min_overtake_error_reduction > 0
+                          ? `> 0, ≥ min(+${rule.min_overtake_pauroc_gain}, ${Math.round(rule.min_overtake_error_reduction * 100)}% error reduction)`
+                          : `≥ +${rule.min_overtake_pauroc_gain}`
+                      }${
+                        rule.clinical_overtake_quality_only
+                          ? " & Q > leader.Q (quality-only)"
+                          : rule.require_non_regressing_quality
+                            ? " & non-regressing Q"
+                            : ""
                       }`
                     : rule.require_non_regressing_quality
                       ? " · non-regressing Q"

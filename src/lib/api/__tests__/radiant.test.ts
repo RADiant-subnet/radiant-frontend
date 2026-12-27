@@ -2368,4 +2368,172 @@ describe("geometric intra-label metric_aggregation parity (PR #67 / testnet-cxr-
     const summary = buildRoundAuditSummary(ev);
     expect(summary.entries[0].verified).toBe(true);
   });
+
+  it("enforces min_overtake_error_reduction and clinical_overtake_quality_only parity with RADiant-subnet PR #97", () => {
+    const camp = parseCampaign({
+      id: "testnet-cxr-002",
+      title: "Testnet CXR 002",
+      status: "open",
+      manifest_version: 1,
+      manifest_hash: "sha256:abc",
+      manifest: {
+        campaign_id: "testnet-cxr-002",
+        labels: ["fibrosis", "pneumonia", "silicosis", "tuberculosis"],
+        scoring_rule: {
+          name: "weighted_quality_speed_cost_v2",
+          metric: "auroc_fbeta",
+          weights: { quality: 0.9, speed: 0.05, cost: 0.05 },
+          overtake_epsilon: 0.03,
+          min_overtake_pauroc_gain: 0.05,
+          min_overtake_error_reduction: 0.7,
+          clinical_overtake_quality_only: true,
+          require_non_regressing_quality: true,
+          anchor_quality_margin: 0.003,
+          min_crown_quality: 0.4,
+        },
+      },
+    });
+    expect(camp.manifest.scoring_rule.min_overtake_pauroc_gain).toBe(0.05);
+    expect(camp.manifest.scoring_rule.min_overtake_error_reduction).toBe(0.7);
+    expect(camp.manifest.scoring_rule.clinical_overtake_quality_only).toBe(
+      true
+    );
+
+    // 1. Near-ceiling headroom cap: leader pAUROC=0.96 -> effective_gain = min(0.05, 0.7*0.04) = 0.028.
+    //    Fast challenger at pAUROC=0.985 (+0.025 < 0.028) must NOT anchor; challenger at 0.988 (+0.028)
+    //    with Q=0.87 > 0.85 DOES clear Path 1 and anchors min_t/min_c.
+    const baseRule = {
+      name: "weighted_quality_speed_cost_v2",
+      metric: "auroc_fbeta",
+      metric_aggregation: "geometric",
+      label_aggregation: "geometric",
+      efficiency_scaling: "linear",
+      weights: { quality: 0.7, speed: 0.15, cost: 0.15 },
+      overtake_epsilon: 0.03,
+      min_overtake_pauroc_gain: 0.05,
+      min_overtake_error_reduction: 0.7,
+      clinical_overtake_quality_only: true,
+      require_non_regressing_quality: true,
+      anchor_quality_margin: 0.1,
+      min_crown_quality: 0.4,
+      auroc: { weight: 0.6, max_fpr: 0.3 },
+      efficiency_overtake: {
+        min_speedup_ratio: 2.0,
+        min_cost_reduction_ratio: 2.0,
+        max_quality_drop: 0.003,
+        max_pauroc_drop: 0.003,
+        max_label_pauroc_drop: 0.01,
+        max_label_q_drop: 0.01,
+      },
+    };
+    const mkEntry = (
+      id: number,
+      role: "leader" | "challenger",
+      q: number,
+      wall: number,
+      cost: number,
+      labelAucs: Record<string, number>,
+      labelQs?: Record<string, number>
+    ) => ({
+      entry_id: id,
+      submission_id: id,
+      sha256: `sha256:${id}`,
+      hotkey: `5HK${id}`,
+      role,
+      status: "scored",
+      sandbox_wall_s: wall,
+      cost_usd: cost,
+      quality_score: q,
+      per_label_metrics: Object.fromEntries(
+        Object.entries(labelAucs).map(([lbl, auc]) => [
+          lbl,
+          { included: true, auroc: auc, q: labelQs ? labelQs[lbl] : q },
+        ])
+      ),
+      predictions: {},
+    });
+
+    const lbls = ["fibrosis", "pneumonia", "silicosis", "tuberculosis"];
+    const sameLbl = (v: number) => Object.fromEntries(lbls.map((l) => [l, v]));
+
+    const nearMissEv = parseRoundEvidence({
+      evidence_version: 1,
+      round_id: 201,
+      campaign_id: "testnet-cxr-002",
+      round_ordinal: 1,
+      status: "completed",
+      seed_block: 9000000,
+      manifest_hash: "sha256:abc",
+      labels: lbls,
+      prediction_decimals: 3,
+      overtake_epsilon: 0.03,
+      min_overtake_pauroc_gain: 0.05,
+      scoring_rule: baseRule,
+      items: [],
+      entries: [
+        mkEntry(1, "leader", 0.85, 20, 0.02, sameLbl(0.96)),
+        mkEntry(2, "challenger", 0.87, 10.5, 0.011, sameLbl(0.985)), // +0.025 < 0.028 and <2x faster
+      ],
+    });
+    const nearMissScores = recomputeRoundCompositeScores(nearMissEv);
+    expect(nearMissScores[1].speed).toBe(1);
+    expect(nearMissScores[1].cost).toBe(1);
+
+    const headroomPassEv = parseRoundEvidence({
+      ...nearMissEv,
+      round_id: 202,
+      entries: [
+        mkEntry(1, "leader", 0.85, 20, 0.02, sameLbl(0.96)),
+        mkEntry(2, "challenger", 0.87, 10.5, 0.011, sameLbl(0.988)), // +0.028 >= 0.028 & Q > leader.Q -> anchors!
+      ],
+    });
+    const headroomPassScores = recomputeRoundCompositeScores(headroomPassEv);
+    expect(headroomPassScores[2].speed).toBe(1);
+    expect(headroomPassScores[1].speed).toBeCloseTo(10.5 / 20, 6);
+
+    // 2. Equal-Q anchor-pool exclusion (CodeRabbit parity with round/score.py):
+    //    Equal-Q challenger clears headroom mean pAUROC (+0.04225) but fails per-label Path-2
+    //    drop guard (fibrosis 0.929 vs 0.940, drop 0.011 > 0.01) -> excluded from anchor pool!
+    const equalQSpoilerEv = parseRoundEvidence({
+      ...nearMissEv,
+      round_id: 203,
+      entries: [
+        mkEntry(30, "leader", 0.72, 30, 0.02, sameLbl(0.94)),
+        mkEntry(31, "challenger", 0.718, 10, 0.003, sameLbl(0.938)),
+        mkEntry(32, "challenger", 0.72, 1, 0.0001, {
+          fibrosis: 0.929,
+          pneumonia: 1.0,
+          silicosis: 1.0,
+          tuberculosis: 1.0,
+        }),
+      ],
+    });
+    const spoilerScores = recomputeRoundCompositeScores(equalQSpoilerEv);
+    expect(spoilerScores[31].speed).toBe(1);
+    expect(spoilerScores[31].cost).toBe(1);
+    expect(spoilerScores[31].finalScore).toBeCloseTo(0.718, 6);
+
+    // 3. Equal-Q valid efficiency challenger falls through strict Path-1 to Path-2 and anchors.
+    const equalQEffEv = parseRoundEvidence({
+      ...nearMissEv,
+      round_id: 204,
+      entries: [
+        mkEntry(40, "leader", 0.85, 10, 0.002, sameLbl(0.96)),
+        mkEntry(41, "challenger", 0.85, 5, 0.001, sameLbl(0.988)),
+      ],
+    });
+    const equalQEffScores = recomputeRoundCompositeScores(equalQEffEv);
+    expect(equalQEffScores[41].speed).toBe(1);
+    expect(equalQEffScores[40].speed).toBeCloseTo(0.5, 6);
+
+    // 4. Audit summary & Markdown expose both new pins cleanly.
+    const summary = buildRoundAuditSummary(nearMissEv);
+    expect(summary.scoring_rule.min_overtake_error_reduction).toBe(0.7);
+    expect(summary.scoring_rule.clinical_overtake_quality_only).toBe(true);
+    const md = formatRoundAuditMarkdown(summary);
+    expect(md).toContain(
+      "min ΔpAUROC>=+0.05 (capped at 70% error reduction, Δ>0)"
+    );
+    expect(md).toContain("Path-1 Q>leader.Q (quality-only)");
+  });
 });
