@@ -121,6 +121,8 @@ export type CampaignManifest = {
     };
     overtake_epsilon: number;
     min_overtake_pauroc_gain?: number;
+    min_overtake_error_reduction?: number;
+    clinical_overtake_quality_only?: boolean;
     require_non_regressing_quality?: boolean;
     anchor_quality_margin?: number;
     efficiency_overtake?: EfficiencyOvertakeRule;
